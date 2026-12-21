@@ -269,7 +269,8 @@ export const SHARE_SITES = [
   { id: "facebook", name: "Facebook", bg: "#0866FF", ink: "#ffffff",
     url: ({ url }) => `https://www.facebook.com/sharer/sharer.php?u=${enc(url)}` },
   { id: "reddit", name: "Reddit", bg: "#FF4500", ink: "#ffffff",
-    url: ({ title, url }) => `https://www.reddit.com/submit?url=${enc(url)}&title=${enc(title)}` },
+    // A text post with the link in the body, so the ship image can be pasted in (a link post would show a preview).
+    url: ({ title, text, url }) => `https://www.reddit.com/submit?type=TEXT&title=${enc(title)}&text=${enc(text + "\n\n" + url)}` },
   { id: "line", name: "LINE", bg: "#06C755", ink: "#ffffff",
     url: ({ url }) => `https://social-plugins.line.me/lineit/share?url=${enc(url)}` },
   { id: "telegram", name: "Telegram", bg: "#26A5E4", ink: "#ffffff",
@@ -289,50 +290,6 @@ export async function copyImage(canvasOrPromise) {
   }
 }
 
-/** Site-intro picture for link previews (og.png): the logo, the site name and a few ships side by side. */
-export async function renderIntro({ svgs, t, lead }) {
-  await document.fonts.ready;
-  const c = document.createElement("canvas");
-  c.width = W * 2;
-  c.height = H * 2;
-  const ctx = c.getContext("2d");
-  ctx.scale(2, 2);
-  const font = getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "system-ui, sans-serif";
-  ctx.fillStyle = "#0a161b";
-  ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W / 2, 430, 30, W / 2, 430, 620);
-  glow.addColorStop(0, "#1d3a45");
-  glow.addColorStop(1, "rgba(10,22,27,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(138,183,199,0.05)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= W; x += 24) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
-  for (let y = 0; y <= H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
-  const logo = await loadImage("logo.svg").catch(() => null);
-  ctx.textAlign = "center";
-  if (logo) {
-    const lh = 76, lw = (logo.naturalWidth / logo.naturalHeight) * lh;
-    ctx.font = `700 40px ${font}`;
-    const rest = ctx.measureText(t.titleRest).width;
-    const x = (W - lw - 18 - rest) / 2;
-    ctx.drawImage(logo, x, 54, lw, lh);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#c9d6db";
-    ctx.fillText(t.titleRest, x + lw + 18, 122);
-    ctx.textAlign = "center";
-  }
-  ctx.fillStyle = "#8ea3ab";
-  ctx.font = `500 22px ${font}`;
-  ctx.fillText(lead, W / 2, 178);
-  const slotW = (W - 120) / svgs.length;
-  for (let i = 0; i < svgs.length; i++) {
-    const { img, w, h } = await svgToImage(svgs[i], slotW - 40, 400);
-    ctx.drawImage(img, 60 + slotW * i + slotW / 2 - w / 2, 430 - h / 2, w, h);
-  }
-  ctx.textAlign = "left";
-  return c;
-}
 
 let kakaoReady = null;
 function loadKakao() {
@@ -356,11 +313,12 @@ export async function shareKakao({ title, description, url, buttonTitle }) {
   if (!CONFIG.kakaoJsKey) return false;
   try {
     const Kakao = await loadKakao();
-    const base = CONFIG.siteUrl || location.href.replace(/[#?].*$/, "").replace(/[^/]*$/, "");
+    // Text message with the link: no preview picture.
     Kakao.Share.sendDefault({
-      objectType: "feed",
-      content: { title, description, imageUrl: base + "og.png", link: { mobileWebUrl: url, webUrl: url } },
-      buttons: [{ title: buttonTitle, link: { mobileWebUrl: url, webUrl: url } }],
+      objectType: "text",
+      text: `${title}\n${description}`,
+      link: { mobileWebUrl: url, webUrl: url },
+      buttonTitle,
     });
     return true;
   } catch (e) {
