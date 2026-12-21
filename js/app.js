@@ -60,13 +60,30 @@ function hash() {
 const siteUrl = () => location.href.replace(/[#?].*$/, "");
 const shareUrl = () => siteUrl() + "#" + hash();
 // The result image as a PNG, made once per build and kept ready, so a share click can copy it at once.
-let cardBlob = { key: "", promise: null };
+let cardBlob = { key: "", promise: null, blob: null };
 function cardPng() {
   const key = hash() + "|" + state.lang;
-  if (cardBlob.key !== key) cardBlob = { key, promise: card().then(toBlob) };
+  if (cardBlob.key !== key) {
+    const entry = { key, blob: null };
+    entry.promise = card().then(toBlob).then((b) => (entry.blob = b));
+    cardBlob = entry;
+  }
   return cardBlob.promise;
 }
-function writeHash() { history.replaceState(null, "", "#" + hash()); updateShareLinks(); }
+// Draws the result image shortly after each change, so it's ready the moment a share button is pressed.
+let prepareTimer = 0;
+function prepareCard() {
+  clearTimeout(prepareTimer);
+  prepareTimer = setTimeout(() => cardPng().catch(() => {}), 500);
+}
+function writeHash() { history.replaceState(null, "", "#" + hash()); updateShareLinks(); prepareCard(); }
+
+// Phones (touch screens with the share sheet) get the result image attached through the share sheet.
+const touch = () => matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+const sheetFiles = () => {
+  try { return !!navigator.canShare?.({ files: [new File(["x"], "x.png", { type: "image/png" })] }); } catch { return false; }
+};
+const phoneSheet = () => !!navigator.share && touch() && sheetFiles();
 
 // ---------- static text ----------
 function applyText() {
@@ -435,23 +452,27 @@ function renderShareRow() {
     if (await shareKakao({ title: shipName(), description: `${desc} · ${T.stats.hp} ${fmt(s.hp, state.lang)}`, url: shareUrl(), buttonTitle: "NotVoid " + T.titleRest })) return;
     // Without a Kakao key: phones get the share sheet (it lists KakaoTalk); computers get the link copied,
     // since the computer's own share window doesn't reach KakaoTalk for PC.
-    const phone = matchMedia("(pointer: coarse)").matches;
-    if (phone && await shareDevice(await card(), { name: shipName(), text: shareText(), url: shareUrl() })) return;
+    if (phoneSheet() && await shareDevice(cardBlob.blob || await cardPng(), { name: shipName(), text: shareText(), url: shareUrl() })) return;
     await copyText(shareText() + "\n" + shareUrl());
     toast(T.kakaoFallback);
   });
-  // Sites can't take an image through a link, so the result image goes on the clipboard first, then the
-  // site opens. The copy has to finish while this page still has focus: a new tab in front blocks it.
-  row.addEventListener("pointerenter", () => cardPng(), { once: false });
+  // A link can't carry an image. Phones: the share sheet, with the image attached. Computers: the link opens
+  // as usual, and the ready-made image is copied as the button is pressed (before the new tab takes focus).
   for (const a of row.querySelectorAll("a.brand")) {
+    a.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || phoneSheet()) return;
+      const ready = cardBlob.key === hash() + "|" + state.lang && cardBlob.blob;
+      a.dataset.copy = "";
+      copyImage(ready || cardPng()).then((ok) => { a.dataset.copy = ok ? "ok" : "fail"; });
+    });
     a.addEventListener("click", async (e) => {
-      e.preventDefault();
-      const href = a.href;
-      const ok = await copyImage(cardPng());
-      const w = window.open(href, "_blank");
-      if (w) w.opener = null;
-      else location.href = href;
-      toast(ok ? t().pasteImage : t().pasteSave, 7000);
+      if (phoneSheet()) {
+        e.preventDefault();
+        const ok = await shareDevice(cardBlob.blob || await cardPng(), { name: shipName(), text: shareText(), url: shareUrl() });
+        if (!ok) window.open(a.href, "_blank");
+        return;
+      }
+      setTimeout(() => toast(a.dataset.copy === "ok" ? t().pasteImage : t().pasteSave, 7000), 400);
     });
   }
   $("#btn-discord").addEventListener("click", async () => {
@@ -480,12 +501,12 @@ function bindShare() {
   });
   $("#btn-save").addEventListener("click", async () => { await downloadCard(await card(), shipName()); toast(t().saved); });
   $("#btn-device").addEventListener("click", async () => {
-    const ok = await shareDevice(await card(), { name: shipName(), text: shareText(), url: shareUrl() });
+    const ok = await shareDevice(cardBlob.blob || await cardPng(), { name: shipName(), text: shareText(), url: shareUrl() });
     if (!ok) { await copyText(shareUrl()); toast(t().copied); }
   });
   $("#btn-copy").addEventListener("click", async () => { await copyText(shareUrl()); toast(t().copied); });
-  // The device share sheet only reaches SNS apps on phones; on a computer it opens the system's share window.
-  if (!navigator.share || !matchMedia("(pointer: coarse)").matches) $("#btn-device").hidden = true;
+  // The device share sheet reaches SNS apps on phones; on a computer it opens the system's share window.
+  $("#btn-device").hidden = !(navigator.share && touch());
 }
 
 // ---------- boot ----------

@@ -243,9 +243,9 @@ export async function downloadCard(canvas, name) {
 }
 
 /** The system share sheet with the card image (phones show KakaoTalk, X, etc. there). Returns false if unsupported. */
-export async function shareDevice(canvas, { name, text, url }) {
+export async function shareDevice(canvasOrBlob, { name, text, url }) {
   if (!navigator.share) return false;
-  const blob = await toBlob(canvas);
+  const blob = canvasOrBlob instanceof Blob ? canvasOrBlob : await toBlob(canvasOrBlob);
   const file = new File([blob], fileName(name), { type: "image/png" });
   const data = { title: name, text: `${text}\n${url}` };
   try {

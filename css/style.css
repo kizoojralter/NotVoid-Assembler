@@ -39,6 +39,7 @@ h1, h2, h3, p { margin: 0; }
 .top-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
 button { cursor: pointer; }
+.share-actions [hidden] { display: none; }
 .ghost, .share-actions button {
   background: transparent; border: 1px solid var(--rule); border-radius: var(--radius);
   padding: 8px 14px; color: var(--ink); transition: border-color .12s, background .12s;
