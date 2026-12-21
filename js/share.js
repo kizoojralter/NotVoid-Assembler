@@ -21,6 +21,15 @@ function svgToImage(svg) {
   });
 }
 
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
 function wrapText(ctx, text, maxWidth) {
   // Break between words; a word too long for one line breaks between characters.
   const words = text.split(/(\s+)/).flatMap((w) => (ctx.measureText(w).width > maxWidth ? [...w] : [w]));
@@ -66,9 +75,18 @@ export async function renderCard({ svg, name, build, stats, lang, t, colors, url
   const font = '"Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, sans-serif';
   const x0 = 770;
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#8ea3ab";
-  ctx.font = `500 18px ${font}`;
-  ctx.fillText(t.cardFooter, x0, 64);
+  // The game's title logo, then the rest of the site name.
+  const logo = await loadImage("logo.svg").catch(() => null);
+  ctx.font = `600 20px ${font}`;
+  if (logo) {
+    const lh = 30, lw = (logo.naturalWidth / logo.naturalHeight) * lh;
+    ctx.drawImage(logo, x0, 40, lw, lh);
+    ctx.fillStyle = "#8ea3ab";
+    ctx.fillText(t.titleRest, x0 + lw + 10, 66);
+  } else {
+    ctx.fillStyle = "#8ea3ab";
+    ctx.fillText("NotVoid " + t.titleRest, x0, 64);
+  }
   ctx.fillStyle = "#eef4f6";
   ctx.font = `800 44px ${font}`;
   let y = 124;
@@ -137,9 +155,34 @@ export async function shareDevice(canvas, { name, text, url }) {
   return true;
 }
 
-export function shareX({ text, url }) {
-  const href = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}&hashtags=NotVoid`;
-  window.open(href, "_blank", "noopener,width=600,height=520");
+/** Sites opened with a prefilled post (official share / intent URLs). */
+const enc = encodeURIComponent;
+export const SHARE_SITES = [
+  { id: "x", name: "X", bg: "#000000", ink: "#ffffff",
+    url: ({ text, url }) => `https://x.com/intent/tweet?text=${enc(text)}&url=${enc(url)}&hashtags=NotVoid` },
+  { id: "threads", name: "Threads", bg: "#000000", ink: "#ffffff",
+    url: ({ text, url }) => `https://www.threads.com/intent/post?text=${enc(text)}&url=${enc(url)}` },
+  { id: "bluesky", name: "Bluesky", bg: "#1185FE", ink: "#ffffff",
+    url: ({ text, url }) => `https://bsky.app/intent/compose?text=${enc(text + " " + url)}` },
+  { id: "facebook", name: "Facebook", bg: "#0866FF", ink: "#ffffff",
+    url: ({ url }) => `https://www.facebook.com/sharer/sharer.php?u=${enc(url)}` },
+  { id: "reddit", name: "Reddit", bg: "#FF4500", ink: "#ffffff",
+    url: ({ title, url }) => `https://www.reddit.com/submit?url=${enc(url)}&title=${enc(title)}` },
+  { id: "line", name: "LINE", bg: "#06C755", ink: "#ffffff",
+    url: ({ url }) => `https://social-plugins.line.me/lineit/share?url=${enc(url)}` },
+  { id: "telegram", name: "Telegram", bg: "#26A5E4", ink: "#ffffff",
+    url: ({ text, url }) => `https://t.me/share/url?url=${enc(url)}&text=${enc(text)}` },
+];
+
+/** Copies the card image to the clipboard (for pasting into Discord and other chats). */
+export async function copyImage(canvas) {
+  try {
+    if (!navigator.clipboard || !window.ClipboardItem) return false;
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": toBlob(canvas) })]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let kakaoReady = null;

@@ -192,10 +192,11 @@ function bounds(polys) {
 const apply = (m, t, [x, y]) => [m[0] * x + m[2] * y + t[0], m[1] * x + m[3] * y + t[1]];
 
 /**
- * Assembled ship (nose up). build = { body, head, wing } part records; colors = { primary, secondary }.
- * Returns an <svg> element sized to the ship with `pad` metres around it.
+ * Assembled ship (nose up). build = { body, head, wing } part records; paint = { body, head, wing }, each
+ * { primary, secondary } (one { primary, secondary } paints every part). Returns an <svg> sized to the ship with `pad` metres around it.
  */
-export function shipSvg(build, colors, { pad = 6, shadows = true, idPrefix = "" } = {}) {
+export function shipSvg(build, paint, { pad = 6, shadows = true, idPrefix = "" } = {}) {
+  const slot = (k) => (paint && paint[k]) || paint;
   const svg = el("svg", { xmlns: NS, role: "img" });
   const body = build.body;
   if (!body) return svg;
@@ -218,19 +219,19 @@ export function shipSvg(build, colors, { pad = 6, shadows = true, idPrefix = "" 
       const s = wing.shape;
       const g = el("g", { transform: `translate(${b.wingX} ${side * b.wingY}) scale(1 ${-side}) translate(${-s.anchorX} ${-s.anchorY})` }, wg);
       const local = [1, 0, 0, -side];
-      const poly = drawPart(g, { points: s.points, mirror: false, layers: wing.layers, colors, matrix: mul(R, local), shadows });
+      const poly = drawPart(g, { points: s.points, mirror: false, layers: wing.layers, colors: slot("wing"), matrix: mul(R, local), shadows });
       screenPolys.push(poly.map((p) => apply(R, [0, 0], [b.wingX + p[0] - s.anchorX, side * b.wingY - side * (p[1] - s.anchorY)])));
     }
   }
   {
     const bg = layerGroup();
-    const poly = drawPart(bg, { points: b.points, mirror: b.mirror, layers: body.layers, colors, matrix: R, shadows });
+    const poly = drawPart(bg, { points: b.points, mirror: b.mirror, layers: body.layers, colors: slot("body"), matrix: R, shadows });
     screenPolys.push(poly.map((p) => apply(R, [0, 0], p)));
   }
   if (head && head.shape) {
     const hs = head.shape;
     const hg = el("g", { transform: `translate(${b.headX - hs.anchorX} 0)` }, layerGroup());
-    const poly = drawPart(hg, { points: hs.points, mirror: hs.mirror, layers: head.layers, colors, matrix: R, shadows });
+    const poly = drawPart(hg, { points: hs.points, mirror: hs.mirror, layers: head.layers, colors: slot("head"), matrix: R, shadows });
     screenPolys.push(poly.map((p) => apply(R, [0, 0], [p[0] + b.headX - hs.anchorX, p[1]])));
   }
   const bb = bounds(screenPolys);

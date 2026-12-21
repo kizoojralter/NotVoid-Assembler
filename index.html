@@ -17,8 +17,8 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <h1 data-t="title">NotVoid 조립실</h1>
+    <div class="masthead">
+      <h1 class="title"><img src="logo.svg" alt="NotVoid" class="logo" width="455" height="104"><span data-t="titleRest">조립실</span></h1>
       <p class="lead" data-t="lead"></p>
     </div>
     <div class="top-actions">
@@ -44,11 +44,12 @@
 
       <div class="share" role="group" aria-labelledby="share-title">
         <h2 id="share-title" class="visually-hidden" data-t="share">내보내기</h2>
-        <button type="button" id="btn-save" class="primary-btn" data-t="saveImage">이미지 저장</button>
-        <button type="button" id="btn-device" data-t="shareDevice">공유하기</button>
-        <button type="button" id="btn-x" data-t="shareX">X에 올리기</button>
-        <button type="button" id="btn-kakao" data-t="shareKakao">카카오톡</button>
-        <button type="button" id="btn-copy" data-t="copyLink">링크 복사</button>
+        <div class="share-actions">
+          <button type="button" id="btn-save" class="primary-btn" data-t="saveImage">이미지 저장</button>
+          <button type="button" id="btn-device" data-t="shareDevice">공유하기</button>
+          <button type="button" id="btn-copy" data-t="copyLink">링크 복사</button>
+        </div>
+        <div id="share-sites" class="share-sites"></div>
       </div>
     </section>
 
@@ -68,6 +69,7 @@
         <h2 id="paint-title" data-t="colors">도색</h2>
         <button type="button" id="reset-colors" class="ghost small" data-t="resetColors">기본색으로</button>
       </div>
+      <div id="paint-targets" class="segments" role="group" aria-label="Parts to paint"></div>
       <div class="paint-slot">
         <div class="paint-label">
           <span id="current-primary" class="current-swatch"></span>
@@ -90,7 +92,6 @@
       <p id="compare-mode" class="compare-mode"></p>
       <div id="stat-groups"></div>
       <p id="over-warning" class="over-warning" role="status" hidden></p>
-      <p class="note" data-t="statsNote"></p>
     </aside>
   </main>
 

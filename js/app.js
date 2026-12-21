@@ -1,9 +1,11 @@
 import { shipSvg, partSvg } from "./render.js";
 import { calculate, maxima, fmt, STAT_ROWS } from "./stats.js";
 import { TEXT, fill } from "./i18n.js";
-import { renderCard, downloadCard, shareDevice, shareX, shareKakao, copyText } from "./share.js";
+import { ICONS } from "./icons.js";
+import { renderCard, downloadCard, shareDevice, shareKakao, copyText, copyImage, SHARE_SITES } from "./share.js";
 
 const SLOTS = ["body", "head", "wing", "generator"];
+const PAINTED = ["body", "head", "wing"];
 const $ = (sel, root = document) => root.querySelector(sel);
 
 const data = await (await fetch("data/parts.json")).json();
@@ -11,13 +13,14 @@ const parts = data.parts;
 const byId = Object.fromEntries(parts.map((p) => [p.id, p]));
 const bySlot = Object.fromEntries(SLOTS.map((s) => [s, parts.filter((p) => p.cat === s)]));
 const MAX = maxima(parts, data.flight);
+const DEFAULT_PAIR = { primary: data.defaults.primary, secondary: data.defaults.secondary };
 
 function stored(k) { try { return localStorage.getItem(k); } catch { return null; } }
 const state = {
   lang: (stored("nv.lang") || (navigator.language || "ko").slice(0, 2)) === "ko" ? "ko" : "en",
   build: { body: "bodies-03", head: "heads-03", wing: "wings-03", generator: "generators-01" },
-  primary: data.defaults.primary,
-  secondary: data.defaults.secondary,
+  paint: Object.fromEntries(PAINTED.map((k) => [k, { ...DEFAULT_PAIR }])),
+  paintTarget: "all", // all | body | head | wing
   name: "",
   slot: "body",
   filter: "all",
@@ -25,32 +28,34 @@ const state = {
   preview: null, // part id under the pointer
 };
 const t = () => TEXT[state.lang];
-const colors = () => ({ primary: state.primary, secondary: state.secondary });
 const resolve = (b) => Object.fromEntries(SLOTS.map((s) => [s, byId[b[s]]]));
+const pairOf = (cat) => state.paint[cat] || DEFAULT_PAIR;
 
 // ---------- URL state ----------
+const HEX = /^[0-9a-f]{6}$/i;
 function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const b = (h.get("b") || "").split(",");
   SLOTS.forEach((s, i) => { if (byId[b[i]] && byId[b[i]].cat === s) state.build[s] = b[i]; });
-  const c = (h.get("c") || "").split(",");
-  if (/^[0-9a-f]{6}$/i.test(c[0] || "")) state.primary = "#" + c[0].toLowerCase();
-  if (/^[0-9a-f]{6}$/i.test(c[1] || "")) state.secondary = "#" + c[1].toLowerCase();
+  const c = (h.get("c") || "").split(",").filter((x) => HEX.test(x)).map((x) => "#" + x.toLowerCase());
+  if (c.length >= 6) PAINTED.forEach((k, i) => { state.paint[k] = { primary: c[i * 2], secondary: c[i * 2 + 1] }; });
+  else if (c.length >= 2) PAINTED.forEach((k) => { state.paint[k] = { primary: c[0], secondary: c[1] }; });
   if (h.get("n")) state.name = h.get("n").slice(0, 24);
 }
 function hash() {
-  let h = "b=" + SLOTS.map((s) => state.build[s]).join(",") + "&c=" + [state.primary, state.secondary].map((c) => c.slice(1)).join(",");
+  const colours = PAINTED.flatMap((k) => [state.paint[k].primary, state.paint[k].secondary]).map((c) => c.slice(1)).join(",");
+  let h = "b=" + SLOTS.map((s) => state.build[s]).join(",") + "&c=" + colours;
   if (state.name) h += "&n=" + encodeURIComponent(state.name);
   return h;
 }
 const shareUrl = () => location.href.replace(/#.*$/, "") + "#" + hash();
-function writeHash() { history.replaceState(null, "", "#" + hash()); }
+function writeHash() { history.replaceState(null, "", "#" + hash()); updateShareLinks(); }
 
 // ---------- static text ----------
 function applyText() {
   const T = t();
   document.documentElement.lang = state.lang;
-  document.title = T.title;
+  document.title = "NotVoid " + T.titleRest;
   for (const n of document.querySelectorAll("[data-t]")) {
     const v = n.dataset.t.split(".").reduce((o, k) => o?.[k], T);
     if (typeof v === "string") n.textContent = v;
@@ -74,7 +79,12 @@ function renderTabs() {
     b.innerHTML = `<span class="tab-slot"></span><span class="tab-part"></span>`;
     b.querySelector(".tab-slot").textContent = t().slots[s];
     b.querySelector(".tab-part").textContent = byId[state.build[s]].name[state.lang];
-    b.addEventListener("click", () => { state.slot = s; state.filter = "all"; renderTabs(); renderFilters(); renderGrid(); renderDetail(); });
+    b.addEventListener("click", () => {
+      state.slot = s;
+      state.filter = "all";
+      if (PAINTED.includes(s) && state.paintTarget !== "all") state.paintTarget = s;
+      renderTabs(); renderFilters(); renderGrid(); renderDetail(); renderPaint();
+    });
     tabs.appendChild(b);
   }
 }
@@ -105,7 +115,7 @@ function renderGrid() {
     b.type = "button";
     b.className = "part";
     b.setAttribute("aria-pressed", state.build[state.slot] === p.id);
-    const thumb = partSvg(p, colors());
+    const thumb = partSvg(p, pairOf(p.cat));
     thumb.classList.add("part-art");
     b.appendChild(thumb);
     const name = document.createElement("span");
@@ -156,7 +166,6 @@ function choose(id) {
   state.preview = null;
   writeHash();
   renderTabs();
-  for (const b of document.querySelectorAll("#part-grid .part")) b.setAttribute("aria-pressed", "false");
   renderGrid();
   renderShip();
   renderStats();
@@ -166,8 +175,11 @@ function randomBuild() {
   state.baseline = currentStats();
   for (const s of SLOTS) { const list = bySlot[s]; state.build[s] = list[Math.floor(Math.random() * list.length)].id; }
   const pal = data.palette;
-  state.primary = pal[Math.floor(Math.random() * pal.length)].hex;
-  do { state.secondary = pal[Math.floor(Math.random() * pal.length)].hex; } while (state.secondary === state.primary);
+  const pick = () => pal[Math.floor(Math.random() * pal.length)].hex;
+  const primary = pick();
+  let secondary;
+  do { secondary = pick(); } while (secondary === primary);
+  for (const k of PAINTED) state.paint[k] = { primary, secondary };
   writeHash();
   renderAll();
 }
@@ -181,17 +193,15 @@ function previewBuild() {
 }
 function renderShip() {
   const build = resolve(previewBuild());
-  const svg = shipSvg(build, colors(), { pad: 4 });
+  const svg = shipSvg(build, state.paint, { pad: 4 });
   svg.classList.add("ship");
   svg.setAttribute("aria-label", state.name || t().defaultName);
   const holder = $("#ship");
   holder.replaceChildren(svg);
   shipEl = svg;
   holder.classList.toggle("is-preview", !!state.preview);
-  // Dimensions: the drawn ship's extent in metres (viewBox minus the padding).
   const [, , w, h] = svg.getAttribute("viewBox").split(" ").map(Number);
   $("#dims").textContent = fill(t().lengthWidth, fmt(h - 8, state.lang), fmt(w - 8, state.lang));
-  // 10 m scale bar.
   requestAnimationFrame(() => {
     const px = svg.getBoundingClientRect();
     const perM = Math.min(px.width / w, px.height / h);
@@ -205,7 +215,6 @@ function renderStats() {
   let other = null, mode = "";
   if (state.preview) { other = calculate(resolve(previewBuild()), data.flight); mode = "hover"; }
   else if (state.baseline) { other = state.baseline; mode = "last"; }
-  // value shown = preview (hover) or current; compared against current (hover) or the previous build.
   const shown = mode === "hover" ? other : cur;
   const base = mode === "hover" ? cur : other;
   $("#compare-mode").textContent = mode === "hover" ? t().compareHover : mode === "last" ? t().compareLast : "";
@@ -228,6 +237,25 @@ function renderStats() {
   warn.hidden = !msgs.length;
 }
 
+function infoTip(key) {
+  const wrap = document.createElement("span");
+  wrap.className = "info";
+  const id = "tip-" + key;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "info-btn";
+  btn.textContent = "i";
+  btn.setAttribute("aria-label", t().infoLabel);
+  btn.setAttribute("aria-describedby", id);
+  const tip = document.createElement("span");
+  tip.className = "info-tip";
+  tip.id = id;
+  tip.role = "tooltip";
+  tip.textContent = t().info[key];
+  wrap.append(btn, tip);
+  return wrap;
+}
+
 function statRow(row, shown, base) {
   const T = t();
   const v = shown[row.key];
@@ -236,6 +264,7 @@ function statRow(row, shown, base) {
   const label = document.createElement("span");
   label.className = "stat-label";
   label.textContent = T.stats[row.key];
+  if (T.info[row.key]) label.appendChild(infoTip(row.key));
   const value = document.createElement("span");
   value.className = "stat-value";
   const num = fmt(v, state.lang);
@@ -282,7 +311,7 @@ function statRow(row, shown, base) {
     bar.appendChild(limEl);
     const cap = document.createElement("span");
     cap.className = "stat-limit" + (v > lim + 1e-9 ? " over" : "");
-    cap.textContent = fill(T.limit[row.limit], fmt(lim, state.lang));
+    cap.textContent = fill(T.limit, fmt(lim, state.lang));
     el.appendChild(cap);
     if (v > lim + 1e-9) fillEl.classList.add("over");
   }
@@ -291,7 +320,25 @@ function statRow(row, shown, base) {
 }
 
 // ---------- paint ----------
+const targetPair = () => pairOf(state.paintTarget === "all" ? "body" : state.paintTarget);
 function renderPaint() {
+  const tg = $("#paint-targets");
+  tg.replaceChildren();
+  for (const k of ["all", ...PAINTED]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "seg";
+    b.setAttribute("aria-pressed", state.paintTarget === k);
+    const dot = document.createElement("span");
+    dot.className = "seg-dot";
+    const pair = k === "all" ? pairOf("body") : pairOf(k);
+    dot.style.background = `linear-gradient(135deg, ${pair.primary} 50%, ${pair.secondary} 50%)`;
+    if (k !== "all") b.appendChild(dot);
+    b.append(k === "all" ? t().paintAll : t().slots[k]);
+    b.addEventListener("click", () => { state.paintTarget = k; renderPaint(); });
+    tg.appendChild(b);
+  }
+  const pair = targetPair();
   for (const key of ["primary", "secondary"]) {
     const grid = $(`#palette-${key}`);
     grid.replaceChildren();
@@ -303,18 +350,19 @@ function renderPaint() {
       b.style.background = s.hex;
       b.title = s.name[state.lang];
       b.setAttribute("aria-label", `${t()[key]}: ${s.name[state.lang]}`);
-      b.setAttribute("aria-pressed", state[key] === s.hex);
+      b.setAttribute("aria-pressed", pair[key] === s.hex);
       b.addEventListener("click", () => setColor(key, s.hex));
       grid.appendChild(b);
     }
-    $(`#custom-${key}`).value = state[key];
-    $(`#current-${key}`).style.background = state[key];
-    const named = data.palette.find((s) => s.hex === state[key]);
-    $(`#current-${key}-name`).textContent = named ? named.name[state.lang] : state[key];
+    $(`#custom-${key}`).value = pair[key];
+    $(`#current-${key}`).style.background = pair[key];
+    const named = data.palette.find((s) => s.hex === pair[key]);
+    $(`#current-${key}-name`).textContent = named ? named.name[state.lang] : pair[key];
   }
 }
 function setColor(key, hex) {
-  state[key] = hex.toLowerCase();
+  const targets = state.paintTarget === "all" ? PAINTED : [state.paintTarget];
+  for (const k of targets) state.paint[k] = { ...state.paint[k], [key]: hex.toLowerCase() };
   writeHash();
   renderPaint();
   renderShip();
@@ -331,12 +379,68 @@ function toast(msg) {
   toastTimer = setTimeout(() => { n.hidden = true; }, 3200);
 }
 const shipName = () => state.name.trim() || t().defaultName;
+const shareText = () => fill(t().shareText, shipName());
 async function card(withUrl = true) {
-  const svg = shipSvg(resolve(state.build), colors(), { pad: 4 });
-  return renderCard({ svg, name: shipName(), build: resolve(state.build), stats: currentStats(), lang: state.lang, t: t(), colors: colors(), url: withUrl ? shareUrl() : "" });
+  const svg = shipSvg(resolve(state.build), state.paint, { pad: 4 });
+  return renderCard({ svg, name: shipName(), build: resolve(state.build), stats: currentStats(), lang: state.lang, t: t(),
+    colors: state.paint.body, url: withUrl ? shareUrl() : "" });
 }
 // Used by tools/make_og.py to draw og.png.
 window.__renderCard = async (withUrl = true) => (await card(withUrl)).toDataURL("image/png");
+
+function brandButton(site, tag = "a") {
+  const n = document.createElement(tag);
+  n.className = "brand";
+  n.dataset.site = site.id;
+  n.style.setProperty("--brand", site.bg);
+  n.style.setProperty("--brand-ink", site.ink);
+  if (tag === "a") { n.target = "_blank"; n.rel = "noopener noreferrer"; }
+  else n.type = "button";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", ICONS[site.id]);
+  svg.appendChild(path);
+  const label = document.createElement("span");
+  label.className = "brand-name";
+  n.append(svg, label);
+  return n;
+}
+
+function renderShareRow() {
+  const row = $("#share-sites");
+  row.replaceChildren();
+  row.appendChild(brandButton({ id: "kakaotalk", bg: "#FEE500", ink: "#191919" }, "button")).id = "btn-kakao";
+  for (const site of SHARE_SITES) row.appendChild(brandButton(site));
+  row.appendChild(brandButton({ id: "discord", bg: "#5865F2", ink: "#ffffff" }, "button")).id = "btn-discord";
+  updateShareLinks();
+  $("#btn-kakao").addEventListener("click", async () => {
+    const T = t();
+    const s = currentStats();
+    const desc = PAINTED.map((k) => byId[state.build[k]].name[state.lang]).join(" + ");
+    if (await shareKakao({ title: shipName(), description: `${desc} · ${T.stats.hp} ${fmt(s.hp, state.lang)}`, url: shareUrl(), buttonTitle: "NotVoid " + T.titleRest })) return;
+    if (await shareDevice(await card(), { name: shipName(), text: shareText(), url: shareUrl() })) return;
+    await copyText(shareUrl());
+    toast(T.kakaoFallback);
+  });
+  $("#btn-discord").addEventListener("click", async () => {
+    const ok = await copyImage(await card());
+    if (ok) toast(t().discordCopied);
+    else { await downloadCard(await card(), shipName()); toast(t().discordSaved); }
+  });
+}
+function updateShareLinks() {
+  const T = t();
+  for (const n of document.querySelectorAll("#share-sites .brand")) {
+    const site = SHARE_SITES.find((s) => s.id === n.dataset.site);
+    const name = n.dataset.site === "kakaotalk" ? T.sites.kakaotalk : n.dataset.site === "discord" ? T.sites.discord : site.name;
+    n.querySelector(".brand-name").textContent = name;
+    n.title = fill(T.shareTo, name);
+    n.setAttribute("aria-label", fill(T.shareTo, name));
+    if (site) n.href = site.url({ text: shareText(), url: shareUrl(), title: shipName() });
+  }
+}
 
 function bindShare() {
   $("#ship-name").addEventListener("input", (e) => {
@@ -346,18 +450,8 @@ function bindShare() {
   });
   $("#btn-save").addEventListener("click", async () => { await downloadCard(await card(), shipName()); toast(t().saved); });
   $("#btn-device").addEventListener("click", async () => {
-    const ok = await shareDevice(await card(), { name: shipName(), text: fill(t().shareText, shipName()), url: shareUrl() });
+    const ok = await shareDevice(await card(), { name: shipName(), text: shareText(), url: shareUrl() });
     if (!ok) { await copyText(shareUrl()); toast(t().copied); }
-  });
-  $("#btn-x").addEventListener("click", () => shareX({ text: fill(t().shareText, shipName()), url: shareUrl() }));
-  $("#btn-kakao").addEventListener("click", async () => {
-    const T = t();
-    const s = currentStats();
-    const desc = SLOTS.slice(0, 3).map((k) => byId[state.build[k]].name[state.lang]).join(" + ");
-    if (await shareKakao({ title: shipName(), description: `${desc} · ${T.stats.hp} ${fmt(s.hp, state.lang)}`, url: shareUrl(), buttonTitle: T.title })) return;
-    if (await shareDevice(await card(), { name: shipName(), text: fill(T.shareText, shipName()), url: shareUrl() })) return;
-    await copyText(shareUrl());
-    toast(T.kakaoFallback);
   });
   $("#btn-copy").addEventListener("click", async () => { await copyText(shareUrl()); toast(t().copied); });
   if (!navigator.share) $("#btn-device").hidden = true;
@@ -373,13 +467,21 @@ function renderAll() {
   renderShip();
   renderStats();
   renderPaint();
+  renderShareRow();
   $("#ship-name").value = state.name;
 }
 
 readHash();
 for (const key of ["primary", "secondary"]) $(`#custom-${key}`).addEventListener("input", (e) => setColor(key, e.target.value));
-$("#reset-colors").addEventListener("click", () => { state.primary = data.defaults.primary; state.secondary = data.defaults.secondary; writeHash(); renderPaint(); renderShip(); renderGrid(); });
-$("#lang").addEventListener("click", () => { state.lang = state.lang === "ko" ? "en" : "ko"; try { localStorage.setItem("nv.lang", state.lang); } catch {} renderAll(); });
+$("#reset-colors").addEventListener("click", () => {
+  for (const k of PAINTED) state.paint[k] = { ...DEFAULT_PAIR };
+  writeHash(); renderPaint(); renderShip(); renderGrid();
+});
+$("#lang").addEventListener("click", () => {
+  state.lang = state.lang === "ko" ? "en" : "ko";
+  try { localStorage.setItem("nv.lang", state.lang); } catch {}
+  renderAll();
+});
 $("#random").addEventListener("click", randomBuild);
 window.addEventListener("hashchange", () => { readHash(); renderAll(); });
 window.addEventListener("resize", () => renderShip());

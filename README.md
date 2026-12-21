@@ -3,10 +3,10 @@
 NotVoid의 모든 우주선 파츠(몸통 24, 헤드 25, 윙 24, 제네레이터 12)로 우주선을 조립해 보는 웹 페이지입니다.
 
 - 파츠를 고르면 게임과 같은 방식으로 그린 우주선이 바로 바뀝니다.
-- 주색·보조색은 게임 도색 팔레트 48색 중에서 고르거나 직접 고를 수 있습니다.
+- 주색·보조색은 몸통·헤드·윙마다 따로(또는 전체를 한 번에) 게임 도색 팔레트 48색이나 원하는 색으로 칠할 수 있습니다.
 - 스탯은 게임의 `ShipStats.Calculate`와 같은 식으로 계산합니다. 중량 제한 없이 조립할 수 있고, 한도를 넘으면 경고만 보여 줍니다.
 - 파츠 위에 마우스를 올리면 바꿨을 때의 스탯 변화가 보이고, 고른 뒤에는 바꾸기 전과 비교해 보여 줍니다.
-- 우주선 이름을 붙여 이미지로 저장하거나 X, 카카오톡, 휴대폰 공유창으로 보낼 수 있습니다. 링크에 조립 상태가 담겨 있어서, 받은 사람이 링크를 열면 같은 우주선이 보입니다.
+- 우주선 이름을 붙여 이미지로 저장하거나 카카오톡, X, Threads, Bluesky, Facebook, Reddit, LINE, Telegram, 휴대폰 공유창으로 보낼 수 있습니다. 디스코드 버튼은 이미지를 복사해 채팅창에 붙여 넣게 합니다. 링크에 조립 상태가 담겨 있어서, 받은 사람이 링크를 열면 같은 우주선이 보입니다.
 
 빌드 도구 없이 바로 열리는 정적 사이트입니다.
 
@@ -41,7 +41,7 @@ pip install pyyaml
 python tools/export_parts.py "C:/UnityProject/VOID/Assets/VOID" data/parts.json
 ```
 
-이 도구는 파츠 에셋(`Data/Parts`)의 스탯·외곽선·도색 면·특수 능력, `Data` 번역 표의 이름·설명(한국어·영어), 도색 팔레트, 비행 기본값(`GameSettings`)을 읽습니다. 미리보기 이미지(`og.png`)도 다시 만들려면:
+이 도구는 파츠 에셋(`Data/Parts`)의 스탯·외곽선·도색 면·특수 능력, `Data` 번역 표의 이름·설명(한국어·영어), 도색 팔레트, 비행 기본값(`GameSettings`)을 읽습니다. 타이틀 로고가 바뀌었으면 `python tools/make_logo.py "C:/UnityProject/VOID/Assets/VOID/Data/View/TitleLogoLook.asset" logo.svg`로 다시 만듭니다. 미리보기 이미지(`og.png`)도 다시 만들려면:
 
 ```
 pip install playwright pillow
@@ -65,6 +65,8 @@ python tools/make_og.py
 | `js/share.js` | 공유 이미지와 공유 버튼 |
 | `js/i18n.js` | 한국어·영어 문구 |
 | `js/config.js` | 사이트 주소, 카카오 키 |
+| `js/icons.js` | 공유 버튼 아이콘 ([Simple Icons](https://simpleicons.org), CC0; 각 상표는 해당 회사의 것) |
+| `logo.svg` | 게임 타이틀 로고 (`TitleLogoLook`에서 만듦) |
 | `data/parts.json` | 게임에서 뽑은 파츠 데이터 |
 | `fonts/` | Pretendard 글꼴 (SIL Open Font License, `fonts/OFL.txt`) |
 | `tools/` | 데이터·미리보기 이미지를 만드는 도구 |
