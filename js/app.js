@@ -372,12 +372,12 @@ function setColor(key, hex) {
 
 // ---------- share ----------
 let toastTimer = 0;
-function toast(msg) {
+function toast(msg, ms = 3200) {
   const n = $("#toast");
   n.textContent = msg;
   n.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { n.hidden = true; }, 3200);
+  toastTimer = setTimeout(() => { n.hidden = true; }, ms);
 }
 const shipName = () => state.name.trim() || t().defaultName;
 const shareText = () => fill(t().shareText, shipName());
@@ -435,7 +435,7 @@ function renderShareRow() {
   // The link goes in the post as text (the site has no link-preview picture).
   for (const a of row.querySelectorAll("a.brand")) {
     a.addEventListener("click", () => {
-      copyImage(card()).then((ok) => ok && toast(t().pasteImage));
+      copyImage(card()).then((ok) => toast(ok ? t().pasteImage : t().pasteSave, 6000));
     });
   }
   $("#btn-discord").addEventListener("click", async () => {
