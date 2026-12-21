@@ -2,7 +2,7 @@
 export const TEXT = {
   ko: {
     titleRest: "조립실",
-    lead: "게임에 있는 모든 파츠로 우주선을 조립해 보세요. 여기서는 중량 제한 없이 무엇이든 붙일 수 있습니다.",
+    lead: "실제 게임에 대한 정보가 궁금하다면 개발자 트위터를 팔로우하세요!",
     slots: { body: "몸통", head: "헤드", wing: "윙", generator: "제네레이터" },
     groups: { all: "전체", standard: "기본", set: "세트", gang: "갱", guild: "광업 길드", forge: "대장간" },
     groupBadge: { standard: "", set: "세트", gang: "갱", guild: "길드", forge: "대장간" },
@@ -50,7 +50,7 @@ export const TEXT = {
   },
   en: {
     titleRest: "Assembly Bay",
-    lead: "Build a ship from every part in the game. Here there is no weight limit, so anything fits.",
+    lead: "Want to know more about the actual game? Follow the developer on X!",
     slots: { body: "Body", head: "Head", wing: "Wing", generator: "Generator" },
     groups: { all: "All", standard: "Standard", set: "Set", gang: "Gang", guild: "Mining Guild", forge: "Forge" },
     groupBadge: { standard: "", set: "Set", gang: "Gang", guild: "Guild", forge: "Forge" },
