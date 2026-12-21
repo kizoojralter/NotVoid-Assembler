@@ -104,8 +104,8 @@ export async function renderCard({ svg, partIcons, name, build, stats, lang, t, 
   for (let y = 60; y < H - 40; y += 12) { ctx.beginPath(); ctx.moveTo(W - 12, y + 0.5); ctx.lineTo(W - (y % 60 ? 16 : 22), y + 0.5); ctx.stroke(); }
 
   // Ship, large, right of centre.
-  const { img, w, h } = await svgToImage(svg, 620, 470);
-  ctx.drawImage(img, 790 - w / 2, 262 - h / 2, w, h);
+  const { img, w, h } = await svgToImage(svg, 620, 450);
+  ctx.drawImage(img, 790 - w / 2, 255 - h / 2, w, h);
 
   // Header: the game's title logo, the site name, then the ship's name in large type.
   const X = 40, LW = 380;
@@ -165,58 +165,60 @@ export async function renderCard({ svg, partIcons, name, build, stats, lang, t, 
     y += 10;
   }
 
-  // Spec panel, bottom right, over the ship.
-  const PW = 380, PX = W - 40 - PW;
-  const rows = ["hp", "physical", "elemental", "speed"];
-  const bars = [["mass", "capacity"], ["equipment", "equipmentCap"]];
-  const PH = 34 + rows.length * 25 + bars.length * 25 + 12;
-  const PY = H - 40 - PH;
-  ctx.fillStyle = "rgba(10,22,27,0.84)";
-  ctx.fillRect(PX, PY, PW, PH);
-  ctx.strokeStyle = C.rowEdge;
-  ctx.strokeRect(PX + 0.5, PY + 0.5, PW - 1, PH - 1);
-  ctx.fillStyle = C.accent;
-  ctx.fillRect(PX + 14, PY + 14, 6, 6);
-  ctx.fillStyle = C.muted;
-  ctx.font = `600 11.5px ${font}`;
-  ctx.fillText(t.cardSpecs, PX + 26, PY + 21);
-  let ry = PY + 34;
-  const row = (label) => {
-    ctx.fillStyle = C.rowFill;
-    ctx.fillRect(PX + 10, ry, PW - 20, 22);
-    ctx.fillStyle = C.text;
-    ctx.font = `500 14px ${font}`;
-    ctx.fillText(label, PX + 20, ry + 16);
-  };
-  for (const k of rows) {
-    row(t.stats[k]);
-    ctx.fillStyle = C.faint;
-    ctx.font = `600 13px ${font}`;
-    ctx.fillText("»", PX + PW - 150, ry + 16);
-    const v = fmt(stats[k], lang);
-    ctx.fillStyle = C.ink;
-    ctx.font = `700 17px ${font}`;
-    ctx.textAlign = "right";
-    ctx.fillText(t.units[k] ? fill(t.units[k], v) : v, PX + PW - 22, ry + 17);
-    ctx.textAlign = "left";
-    ry += 25;
-  }
-  for (const [k, cap] of bars) {
-    row(t.stats[k]);
-    const bx = PX + PW - 150, bw = 128, by = ry + 11;
-    const max = Math.max(stats[cap] || 0, stats[k] || 0) * 1.25 || 1;
-    ctx.fillStyle = C.bar;
-    ctx.fillRect(bx, by - 1, bw, 3);
-    ctx.fillStyle = C.ink;
-    ctx.fillRect(bx, by - 1, bw * Math.min(1, (stats[k] || 0) / max), 3);
-    const lx = bx + bw * Math.min(1, (stats[cap] || 0) / max);
+  // Two small spec panels, bottom right: hull and mobility, energy and mass.
+  const PW = 252, RH = 21, PG = 12;
+  const panels = [
+    [t.cardHull, ["hp", "physical", "elemental", "speed", "turn"]],
+    [t.cardEnergy, ["energy", "recharge", ["mass", "capacity"], ["equipment", "equipmentCap"]]],
+  ];
+  const PH = 30 + Math.max(...panels.map(([, r]) => r.length)) * (RH + 3) + 7;
+  const PY = H - 36 - PH;
+  panels.forEach(([title, rows], i) => {
+    const PX = W - 36 - (panels.length - i) * PW - (panels.length - 1 - i) * PG;
+    ctx.fillStyle = "rgba(10,22,27,0.84)";
+    ctx.fillRect(PX, PY, PW, PH);
+    ctx.strokeStyle = C.rowEdge;
+    ctx.strokeRect(PX + 0.5, PY + 0.5, PW - 1, PH - 1);
     ctx.fillStyle = C.accent;
-    ctx.beginPath(); ctx.moveTo(lx - 4, by - 7); ctx.lineTo(lx + 4, by - 7); ctx.lineTo(lx, by - 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.faint;
-    ctx.fillRect(bx, by - 4, 1, 9);
-    ctx.fillRect(bx + bw - 1, by - 4, 1, 9);
-    ry += 25;
-  }
+    ctx.fillRect(PX + 12, PY + 12, 5, 5);
+    ctx.fillStyle = C.muted;
+    ctx.font = `600 11px ${font}`;
+    ctx.fillText(title, PX + 23, PY + 18);
+    let ry = PY + 29;
+    for (const r of rows) {
+      const [k, cap] = Array.isArray(r) ? r : [r];
+      ctx.fillStyle = C.rowFill;
+      ctx.fillRect(PX + 8, ry, PW - 16, RH);
+      ctx.fillStyle = C.text;
+      ctx.font = `500 12.5px ${font}`;
+      ctx.fillText(ellipsize(ctx, t.cardShort?.[k] || t.stats[k], PW - 128), PX + 16, ry + 15);
+      if (cap) {
+        const bx = PX + PW - 104, bw = 88, by = ry + 11;
+        const max = Math.max(stats[cap] || 0, stats[k] || 0) * 1.25 || 1;
+        ctx.fillStyle = C.bar;
+        ctx.fillRect(bx, by - 1, bw, 3);
+        ctx.fillStyle = C.ink;
+        ctx.fillRect(bx, by - 1, bw * Math.min(1, (stats[k] || 0) / max), 3);
+        const lx = bx + bw * Math.min(1, (stats[cap] || 0) / max);
+        ctx.fillStyle = C.accent;
+        ctx.beginPath(); ctx.moveTo(lx - 4, by - 7); ctx.lineTo(lx + 4, by - 7); ctx.lineTo(lx, by - 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = C.faint;
+        ctx.fillRect(bx, by - 4, 1, 9);
+        ctx.fillRect(bx + bw - 1, by - 4, 1, 9);
+      } else {
+        ctx.fillStyle = C.faint;
+        ctx.font = `600 12px ${font}`;
+        ctx.fillText("»", PX + PW - 106, ry + 15);
+        const v = fmt(stats[k], lang);
+        ctx.fillStyle = C.ink;
+        ctx.font = `700 15px ${font}`;
+        ctx.textAlign = "right";
+        ctx.fillText(t.units[k] ? fill(t.units[k], v) : v, PX + PW - 16, ry + 15.5);
+        ctx.textAlign = "left";
+      }
+      ry += RH + 3;
+    }
+  });
 
   if (url) {
     ctx.fillStyle = C.faint;

@@ -8,7 +8,7 @@ export const LANGS = [
 // Interface text. Stat names follow the game's Data table (metric.*.label).
 export const TEXT = {
   ko: {
-    cardFrame: "프레임", cardInner: "이너", cardSpecs: "기체 사양",
+    cardFrame: "프레임", cardInner: "이너", cardHull: "선체 · 기동", cardEnergy: "에너지 · 중량",
     titleRest: "조립실",
     lead: "실제 게임에 대한 정보가 궁금하다면 개발자 트위터를 팔로우하세요!",
     slots: { body: "몸통", head: "헤드", wing: "윙", generator: "제네레이터" },
@@ -56,7 +56,7 @@ export const TEXT = {
     random: "무작위 조립",
   },
   en: {
-    cardFrame: "Frame", cardInner: "Inner", cardSpecs: "Ship specs",
+    cardFrame: "Frame", cardInner: "Inner", cardHull: "Hull · Mobility", cardEnergy: "Energy · Mass", cardShort: { recharge: "Energy Recharge" },
     titleRest: "Assembly Bay",
     lead: "Want to know more about the actual game? Follow the developer on X!",
     slots: { body: "Body", head: "Head", wing: "Wing", generator: "Generator" },
@@ -104,7 +104,7 @@ export const TEXT = {
     random: "Random build",
   },
   ja: {
-    cardFrame: "フレーム", cardInner: "インナー", cardSpecs: "機体スペック",
+    cardFrame: "フレーム", cardInner: "インナー", cardHull: "船体 · 機動", cardEnergy: "エネルギー · 重量",
     titleRest: "組立室",
     lead: "実際のゲームの情報が気になったら、開発者のXをフォローしてください！",
     slots: { body: "ボディ", head: "ヘッド", wing: "ウイング", generator: "ジェネレーター" },
@@ -152,7 +152,7 @@ export const TEXT = {
     random: "ランダム組立",
   },
   zh: {
-    cardFrame: "框架", cardInner: "内部", cardSpecs: "机体规格",
+    cardFrame: "框架", cardInner: "内部", cardHull: "船体 · 机动", cardEnergy: "能量 · 重量",
     titleRest: "组装室",
     lead: "想了解游戏的更多信息？欢迎关注开发者的 X！",
     slots: { body: "机身", head: "头部", wing: "机翼", generator: "发生器" },
