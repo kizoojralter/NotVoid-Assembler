@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NotVoid 조립실</title>
+  <meta name="description" content="NotVoid의 모든 우주선 파츠로 나만의 우주선을 조립하고 스탯을 비교한 뒤 SNS로 공유하세요.">
+  <meta property="og:title" content="NotVoid 조립실">
+  <meta property="og:description" content="게임 속 모든 파츠로 우주선을 조립하고 공유해 보세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://kizoojralter.github.io/notvoid-assembler/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0c1a20">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts/pretendard.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1 data-t="title">NotVoid 조립실</h1>
+      <p class="lead" data-t="lead"></p>
+    </div>
+    <div class="top-actions">
+      <button type="button" id="random" class="ghost" data-t="random">무작위 조립</button>
+      <button type="button" id="lang" class="ghost" lang="en">English</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Ship">
+      <div class="bay">
+        <div id="ship" class="ship-holder"></div>
+        <div class="bay-readout">
+          <span id="dims"></span>
+          <span class="scale"><span id="scale-bar" class="scale-bar"></span><span>10 m</span></span>
+        </div>
+      </div>
+
+      <div class="name-row">
+        <label for="ship-name" data-t="nameLabel">우주선 이름</label>
+        <input id="ship-name" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="share" role="group" aria-labelledby="share-title">
+        <h2 id="share-title" class="visually-hidden" data-t="share">내보내기</h2>
+        <button type="button" id="btn-save" class="primary-btn" data-t="saveImage">이미지 저장</button>
+        <button type="button" id="btn-device" data-t="shareDevice">공유하기</button>
+        <button type="button" id="btn-x" data-t="shareX">X에 올리기</button>
+        <button type="button" id="btn-kakao" data-t="shareKakao">카카오톡</button>
+        <button type="button" id="btn-copy" data-t="copyLink">링크 복사</button>
+      </div>
+    </section>
+
+    <section class="picker" aria-label="Parts">
+      <div id="slot-tabs" class="tabs" role="tablist"></div>
+      <div id="filters" class="filters"></div>
+      <div id="part-grid" class="grid" role="tabpanel"></div>
+      <article class="detail" aria-live="polite">
+        <h2><span id="detail-name"></span> <span id="detail-code" class="code"></span></h2>
+        <p id="detail-lore"></p>
+        <p id="detail-special" class="special" hidden><strong data-t="special">특수 능력</strong> <span id="detail-special-text"></span></p>
+      </article>
+    </section>
+
+    <section class="paint" aria-labelledby="paint-title">
+      <div class="paint-head">
+        <h2 id="paint-title" data-t="colors">도색</h2>
+        <button type="button" id="reset-colors" class="ghost small" data-t="resetColors">기본색으로</button>
+      </div>
+      <div class="paint-slot">
+        <div class="paint-label">
+          <span id="current-primary" class="current-swatch"></span>
+          <span><strong data-t="primary">주색</strong> <span id="current-primary-name" class="muted"></span></span>
+          <label class="custom"><input type="color" id="custom-primary"><span data-t="custom">직접 고르기</span></label>
+        </div>
+        <div id="palette-primary" class="palette"></div>
+      </div>
+      <div class="paint-slot">
+        <div class="paint-label">
+          <span id="current-secondary" class="current-swatch"></span>
+          <span><strong data-t="secondary">보조색</strong> <span id="current-secondary-name" class="muted"></span></span>
+          <label class="custom"><input type="color" id="custom-secondary"><span data-t="custom">직접 고르기</span></label>
+        </div>
+        <div id="palette-secondary" class="palette"></div>
+      </div>
+    </section>
+
+    <aside class="stats" aria-label="Stats">
+      <p id="compare-mode" class="compare-mode"></p>
+      <div id="stat-groups"></div>
+      <p id="over-warning" class="over-warning" role="status" hidden></p>
+      <p class="note" data-t="statsNote"></p>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

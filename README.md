@@ -1,0 +1,70 @@
+# NotVoid 조립실
+
+NotVoid의 모든 우주선 파츠(몸통 24, 헤드 25, 윙 24, 제네레이터 12)로 우주선을 조립해 보는 웹 페이지입니다.
+
+- 파츠를 고르면 게임과 같은 방식으로 그린 우주선이 바로 바뀝니다.
+- 주색·보조색은 게임 도색 팔레트 48색 중에서 고르거나 직접 고를 수 있습니다.
+- 스탯은 게임의 `ShipStats.Calculate`와 같은 식으로 계산합니다. 중량 제한 없이 조립할 수 있고, 한도를 넘으면 경고만 보여 줍니다.
+- 파츠 위에 마우스를 올리면 바꿨을 때의 스탯 변화가 보이고, 고른 뒤에는 바꾸기 전과 비교해 보여 줍니다.
+- 우주선 이름을 붙여 이미지로 저장하거나 X, 카카오톡, 휴대폰 공유창으로 보낼 수 있습니다. 링크에 조립 상태가 담겨 있어서, 받은 사람이 링크를 열면 같은 우주선이 보입니다.
+
+빌드 도구 없이 바로 열리는 정적 사이트입니다.
+
+## GitHub Pages로 올리기
+
+1. GitHub에서 새 저장소를 만듭니다(예: `notvoid-assembler`, Public).
+2. 이 폴더의 파일을 모두 저장소에 올립니다. `index.html`이 저장소 맨 위에 있어야 합니다.
+   - 웹에서 올릴 때: 저장소 첫 화면의 **uploading an existing file**을 누르고 폴더 안의 내용을 끌어다 놓습니다.
+3. 저장소의 **Settings → Pages**에서 **Source**를 **Deploy from a branch**로, 브랜치를 `main`, 폴더를 `/ (root)`로 정하고 저장합니다.
+4. 1~2분 뒤 `https://<GitHub 아이디>.github.io/notvoid-assembler/`에 사이트가 열립니다.
+
+### 올린 뒤 바꿀 것
+
+- `index.html`의 `og:image` 값을 전체 주소로 바꿉니다. 예: `https://<아이디>.github.io/notvoid-assembler/og.png`. X나 카카오톡이 링크 미리보기 이미지를 찾으려면 전체 주소여야 합니다.
+- `js/config.js`의 `siteUrl`에 사이트 주소를 넣습니다(끝에 `/`).
+
+## 카카오톡 공유 켜기 (선택)
+
+키가 없으면 카카오톡 버튼은 휴대폰 공유창을 엽니다(목록에 카카오톡이 있습니다). 공유창이 없는 PC에서는 링크를 복사합니다.
+카카오톡 공유 카드를 바로 보내려면:
+
+1. [Kakao Developers](https://developers.kakao.com)에서 애플리케이션을 만듭니다.
+2. **앱 설정 → 플랫폼 → Web**에 사이트 도메인(`https://<아이디>.github.io`)을 등록합니다.
+3. **앱 키**의 **JavaScript 키**를 `js/config.js`의 `kakaoJsKey`에 넣습니다.
+
+## 게임 데이터가 바뀌었을 때
+
+파츠를 고치거나 새로 만들었으면 `data/parts.json`을 다시 만듭니다.
+
+```
+pip install pyyaml
+python tools/export_parts.py "C:/UnityProject/VOID/Assets/VOID" data/parts.json
+```
+
+이 도구는 파츠 에셋(`Data/Parts`)의 스탯·외곽선·도색 면·특수 능력, `Data` 번역 표의 이름·설명(한국어·영어), 도색 팔레트, 비행 기본값(`GameSettings`)을 읽습니다. 미리보기 이미지(`og.png`)도 다시 만들려면:
+
+```
+pip install playwright pillow
+playwright install chromium
+python tools/make_og.py
+```
+
+## 게임과 다른 점
+
+- 주무기·보조무기·모듈·대장간 강화는 빠져 있습니다. 장비 중량에는 제네레이터만 들어갑니다.
+- 특수 능력 중 표시되는 스탯을 바꾸는 것은 다이스(에너지 회복 -10%)뿐이라 그것만 계산에 넣었습니다. 나머지는 설명으로만 보여 줍니다.
+- 우주선 그림은 게임의 그리기 순서(외곽선 → 도색 면 → 장식선 → 외곽선)를 따르지만, 면 높이에 따른 명암과 재질 질감은 그림자로만 흉내 냈습니다.
+
+## 파일
+
+| 파일 | 내용 |
+| --- | --- |
+| `index.html`, `css/style.css` | 페이지 |
+| `js/render.js` | 파츠를 SVG로 그림 (게임의 `ShipGeometry`·`ShipPainter`를 옮김) |
+| `js/stats.js` | 스탯 계산 (게임의 `ShipStats.Calculate`를 옮김) |
+| `js/share.js` | 공유 이미지와 공유 버튼 |
+| `js/i18n.js` | 한국어·영어 문구 |
+| `js/config.js` | 사이트 주소, 카카오 키 |
+| `data/parts.json` | 게임에서 뽑은 파츠 데이터 |
+| `fonts/` | Pretendard 글꼴 (SIL Open Font License, `fonts/OFL.txt`) |
+| `tools/` | 데이터·미리보기 이미지를 만드는 도구 |
