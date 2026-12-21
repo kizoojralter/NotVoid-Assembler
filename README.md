@@ -16,11 +16,11 @@ NotVoid의 모든 우주선 파츠(몸통 24, 헤드 25, 윙 24, 제네레이터
 2. 이 폴더의 파일을 모두 저장소에 올립니다. `index.html`이 저장소 맨 위에 있어야 합니다.
    - 웹에서 올릴 때: 저장소 첫 화면의 **uploading an existing file**을 누르고 폴더 안의 내용을 끌어다 놓습니다.
 3. 저장소의 **Settings → Pages**에서 **Source**를 **Deploy from a branch**로, 브랜치를 `main`, 폴더를 `/ (root)`로 정하고 저장합니다.
-4. 1~2분 뒤 `https://<GitHub 아이디>.github.io/notvoid-assembler/`에 사이트가 열립니다.
+4. 1~2분 뒤 `https://<GitHub 아이디>.github.io/<저장소 이름>/`에 사이트가 열립니다. 저장소 이름은 대소문자까지 그대로 써야 합니다.
 
 ### 올린 뒤 바꿀 것
 
-- `index.html`의 `og:image` 값을 전체 주소로 바꿉니다. 예: `https://<아이디>.github.io/notvoid-assembler/og.png`. X나 카카오톡이 링크 미리보기 이미지를 찾으려면 전체 주소여야 합니다.
+- `index.html`의 `og:image` 값을 전체 주소로 바꿉니다. 예: `https://<아이디>.github.io/<저장소 이름>/og.png`. X나 카카오톡이 링크 미리보기 이미지를 찾으려면 전체 주소여야 합니다.
 - `js/config.js`의 `siteUrl`에 사이트 주소를 넣습니다(끝에 `/`).
 
 ## 카카오톡 공유 켜기 (선택)
