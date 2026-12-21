@@ -276,15 +276,62 @@ export const SHARE_SITES = [
     url: ({ text, url }) => `https://t.me/share/url?url=${enc(url)}&text=${enc(text)}` },
 ];
 
-/** Copies the card image to the clipboard (for pasting into Discord and other chats). */
-export async function copyImage(canvas) {
+/** Copies the card image to the clipboard (for pasting into a post or chat). Takes the canvas or a promise of it,
+ * so the clipboard write starts inside the click (Safari needs that). */
+export async function copyImage(canvasOrPromise) {
   try {
     if (!navigator.clipboard || !window.ClipboardItem) return false;
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": toBlob(canvas) })]);
+    const blob = Promise.resolve(canvasOrPromise).then(toBlob);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     return true;
   } catch {
     return false;
   }
+}
+
+/** Site-intro picture for link previews (og.png): the logo, the site name and a few ships side by side. */
+export async function renderIntro({ svgs, t, lead }) {
+  await document.fonts.ready;
+  const c = document.createElement("canvas");
+  c.width = W * 2;
+  c.height = H * 2;
+  const ctx = c.getContext("2d");
+  ctx.scale(2, 2);
+  const font = getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "system-ui, sans-serif";
+  ctx.fillStyle = "#0a161b";
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, 430, 30, W / 2, 430, 620);
+  glow.addColorStop(0, "#1d3a45");
+  glow.addColorStop(1, "rgba(10,22,27,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(138,183,199,0.05)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 24) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
+  const logo = await loadImage("logo.svg").catch(() => null);
+  ctx.textAlign = "center";
+  if (logo) {
+    const lh = 76, lw = (logo.naturalWidth / logo.naturalHeight) * lh;
+    ctx.font = `700 40px ${font}`;
+    const rest = ctx.measureText(t.titleRest).width;
+    const x = (W - lw - 18 - rest) / 2;
+    ctx.drawImage(logo, x, 54, lw, lh);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#c9d6db";
+    ctx.fillText(t.titleRest, x + lw + 18, 122);
+    ctx.textAlign = "center";
+  }
+  ctx.fillStyle = "#8ea3ab";
+  ctx.font = `500 22px ${font}`;
+  ctx.fillText(lead, W / 2, 178);
+  const slotW = (W - 120) / svgs.length;
+  for (let i = 0; i < svgs.length; i++) {
+    const { img, w, h } = await svgToImage(svgs[i], slotW - 40, 400);
+    ctx.drawImage(img, 60 + slotW * i + slotW / 2 - w / 2, 430 - h / 2, w, h);
+  }
+  ctx.textAlign = "left";
+  return c;
 }
 
 let kakaoReady = null;

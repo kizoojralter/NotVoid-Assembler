@@ -8,6 +8,7 @@ export const LANGS = [
 // Interface text. Stat names follow the game's Data table (metric.*.label).
 export const TEXT = {
   ko: {
+    pasteImage: "내 우주선 이미지도 복사했습니다. 글쓰기 창에 붙여 넣으세요(Ctrl+V).", introLead: "게임 속 모든 파츠로 나만의 우주선을 조립해 보세요",
     cardFrame: "프레임", cardInner: "이너", cardHull: "선체 · 기동", cardEnergy: "에너지 · 중량",
     titleRest: "조립실",
     lead: "실제 게임에 대한 정보가 궁금하다면 개발자 트위터를 팔로우하세요!",
@@ -56,6 +57,7 @@ export const TEXT = {
     random: "무작위 조립",
   },
   en: {
+    pasteImage: "Your ship's image is copied too. Paste it into the post (Ctrl+V).", introLead: "Build your own ship from every part in the game",
     cardFrame: "Frame", cardInner: "Inner", cardHull: "Hull · Mobility", cardEnergy: "Energy · Mass", cardShort: { recharge: "Energy Recharge" },
     titleRest: "Assembly Bay",
     lead: "Want to know more about the actual game? Follow the developer on X!",
@@ -104,6 +106,7 @@ export const TEXT = {
     random: "Random build",
   },
   ja: {
+    pasteImage: "機体の画像もコピーしました。投稿欄に貼り付けてください（Ctrl+V）。", introLead: "ゲームのすべてのパーツで自分だけの宇宙船を組み立てよう",
     cardFrame: "フレーム", cardInner: "インナー", cardHull: "船体 · 機動", cardEnergy: "エネルギー · 重量",
     titleRest: "組立室",
     lead: "実際のゲームの情報が気になったら、開発者のXをフォローしてください！",
@@ -152,6 +155,7 @@ export const TEXT = {
     random: "ランダム組立",
   },
   zh: {
+    pasteImage: "飞船图片也已复制。请粘贴到帖子里（Ctrl+V）。", introLead: "用游戏中的所有部件组装你自己的飞船",
     cardFrame: "框架", cardInner: "内部", cardHull: "船体 · 机动", cardEnergy: "能量 · 重量",
     titleRest: "组装室",
     lead: "想了解游戏的更多信息？欢迎关注开发者的 X！",

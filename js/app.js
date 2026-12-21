@@ -2,7 +2,7 @@ import { shipSvg, partSvg } from "./render.js";
 import { calculate, maxima, fmt, STAT_ROWS } from "./stats.js";
 import { TEXT, LANGS, fill } from "./i18n.js";
 import { ICONS } from "./icons.js";
-import { renderCard, downloadCard, shareDevice, shareKakao, copyText, copyImage, SHARE_SITES } from "./share.js";
+import { renderCard, renderIntro, downloadCard, shareDevice, shareKakao, copyText, copyImage, SHARE_SITES } from "./share.js";
 
 const SLOTS = ["body", "head", "wing", "generator"];
 const PAINTED = ["body", "head", "wing"];
@@ -391,6 +391,16 @@ async function card(withUrl = true) {
 }
 // Used by tools/make_og.py to draw og.png.
 window.__renderCard = async (withUrl = true) => (await card(withUrl)).toDataURL("image/png");
+// Used by tools/make_og.py: the site-intro picture for link previews.
+window.__renderIntro = async () => {
+  const pick = (ids, colors) => shipSvg(resolve(ids), Object.fromEntries(PAINTED.map((k) => [k, colors])), { pad: 4 });
+  const svgs = [
+    pick({ body: "bodies-13", head: "heads-17", wing: "wings-10", generator: "generators-05" }, { primary: "#8c2f2f", secondary: "#c9d1d6" }),
+    pick({ body: "bodies-03", head: "heads-03", wing: "wings-03", generator: "generators-01" }, DEFAULT_PAIR),
+    pick({ body: "bodies-15", head: "heads-06", wing: "wings-07", generator: "generators-03" }, { primary: "#c9d1d6", secondary: "#2c6f7a" }),
+  ];
+  return (await renderIntro({ svgs, t: t(), lead: t().introLead })).toDataURL("image/png");
+};
 
 function brandButton(site, tag = "a") {
   const n = document.createElement(tag);
@@ -431,8 +441,15 @@ function renderShareRow() {
     await copyText(shareText() + "\n" + shareUrl());
     toast(T.kakaoFallback);
   });
+  // Link previews can't show this build (sites only see the fixed og.png), so copy the card image
+  // as the post opens: pasting it puts the ship in the post.
+  for (const a of row.querySelectorAll("a.brand")) {
+    a.addEventListener("click", () => {
+      copyImage(card()).then((ok) => ok && toast(t().pasteImage));
+    });
+  }
   $("#btn-discord").addEventListener("click", async () => {
-    const ok = await copyImage(await card());
+    const ok = await copyImage(card());
     if (ok) toast(t().discordCopied);
     else { await downloadCard(await card(), shipName()); toast(t().discordSaved); }
   });
