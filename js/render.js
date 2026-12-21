@@ -1,4 +1,6 @@
-// Draws NotVoid ship parts as SVG, following the game's ShipGeometry.DrawHull / ShipPainter.DrawPart:
+// Draws NotVoid ship parts as SVG, following the game's ShipGeometry.DrawHull / ShipPainter.DrawPart.
+// Lines are like the game's VectorBatch.Polyline: flat ends, mitred corners (miter limit 10).
+//
 // part outline filled with the primary colour, decoration layers in order (faces in their role colour,
 // detail lines in the outline/primary mix), face outlines, then the dark hull outline.
 // Ship-local space: +x forward, y down. The assembled ship is turned so the nose points up.
@@ -114,6 +116,101 @@ export function strokes(layer) {
   return shapes.map((points, i) => ({ points, closed: result[i % result.length].closed }));
 }
 
+
+// ---------- face outlines (port of ShipPainter.FaceOutline / Uncovered) ----------
+const HULL_EDGE_TOL = 0.05;
+function distToSeg([px, py], [ax, ay], [bx, by]) {
+  const abx = bx - ax, aby = by - ay, len = abx * abx + aby * aby;
+  const t = len < 1e-12 ? 0 : Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / len));
+  return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+}
+function onHullEdge(a, b, hull) {
+  for (let i = 0; i < hull.length; i++) {
+    const p = hull[i], q = hull[(i + 1) % hull.length];
+    if (distToSeg(a, p, q) <= HULL_EDGE_TOL && distToSeg(b, p, q) <= HULL_EDGE_TOL) return true;
+  }
+  return false;
+}
+/** The parts of a face's outline not already drawn by the hull outline, as chains (one closed loop if it touches no hull edge). */
+function faceOutline(face, hull) {
+  const n = face.length;
+  if (n < 2) return [];
+  const on = face.map((p, i) => onHullEdge(p, face[(i + 1) % n], hull));
+  if (!on.some(Boolean)) return [{ points: face.slice(), closed: true }];
+  const result = [];
+  const first = on.indexOf(true);
+  let chain = null;
+  for (let k = 1; k <= n; k++) {
+    const i = (first + k) % n;
+    if (on[i]) { if (chain) result.push({ points: chain, closed: false }); chain = null; continue; }
+    if (!chain) chain = [face[i]];
+    chain.push(face[(i + 1) % n]);
+  }
+  if (chain) result.push({ points: chain, closed: false });
+  return result;
+}
+function crossing(a, b, c, d) {
+  const rx = b[0] - a[0], ry = b[1] - a[1], sx = d[0] - c[0], sy = d[1] - c[1];
+  const den = rx * sy - ry * sx;
+  if (Math.abs(den) < 1e-12) return null;
+  const qx = c[0] - a[0], qy = c[1] - a[1];
+  const t = (qx * sy - qy * sx) / den, u = (qx * ry - qy * rx) / den;
+  return t > 1e-9 && t < 1 - 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 ? t : null;
+}
+function strictlyInside(poly, p) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if (distToSeg(p, a, b) < 1e-4) return false;
+    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+const lerpPt = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const samePt = (a, b) => Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
+/** The parts of `lines` outside every polygon in `covers`. */
+function uncovered(lines, covers) {
+  if (!covers.length) return lines;
+  const result = [];
+  for (const { points, closed: isClosed } of lines) {
+    const n = points.length;
+    if (n < 2) continue;
+    const segs = isClosed ? n : n - 1;
+    const kept = [];
+    let any = false;
+    for (let i = 0; i < segs; i++) {
+      const a = points[i], b = points[(i + 1) % n];
+      const cuts = [0, 1];
+      for (const cover of covers)
+        for (let k = 0; k < cover.length; k++) {
+          const t = crossing(a, b, cover[k], cover[(k + 1) % cover.length]);
+          if (t !== null) cuts.push(t);
+        }
+      cuts.sort((x, y) => x - y);
+      for (let c = 0; c + 1 < cuts.length; c++) {
+        const t0 = cuts[c], t1 = cuts[c + 1];
+        if (t1 - t0 < 1e-9) continue;
+        const mid = lerpPt(a, b, (t0 + t1) / 2);
+        if (covers.some((cv) => strictlyInside(cv, mid))) { any = true; continue; }
+        kept.push([lerpPt(a, b, t0), lerpPt(a, b, t1)]);
+      }
+    }
+    if (!any) { result.push({ points, closed: isClosed }); continue; }
+    const runs = [];
+    for (const [a, b] of kept) {
+      const run = runs[runs.length - 1];
+      if (run && samePt(run[run.length - 1], a)) run.push(b);
+      else runs.push([a, b]);
+    }
+    if (isClosed && runs.length > 1 && samePt(runs[runs.length - 1][runs[runs.length - 1].length - 1], runs[0][0])) {
+      const last = runs.pop();
+      runs[0] = last.concat(runs[0].slice(1));
+    }
+    for (const run of runs) result.push({ points: run, closed: false });
+  }
+  return result;
+}
+
 // ---------- SVG building ----------
 let uid = 0;
 function el(name, attrs = {}, parent) {
@@ -165,22 +262,31 @@ function drawPart(g, { points, mirror, layers, colors, matrix, shadows = true, o
         const sg = el("g", { "clip-path": `url(#${clipId})`, transform: `translate(${f(shadowOff[0])} ${f(shadowOff[1])})` }, g);
         for (const face of fs) el("path", { d: pathD(face), fill: "#000", "fill-opacity": 0.22 * alpha }, sg);
       }
-      for (const face of fs) {
-        el("path", { d: pathD(face), fill: color, "fill-opacity": alpha < 1 ? alpha : undefined }, g);
-        if (layer.outline)
-          el("path", { d: pathD(face), fill: "none", stroke: STYLE.outline, "stroke-opacity": STYLE.faceAlpha,
-            "stroke-width": STYLE.faceWidth, "stroke-linejoin": "round" }, g);
-      }
+      for (const face of fs) el("path", { d: pathD(face), fill: color, "fill-opacity": alpha < 1 ? alpha : undefined }, g);
     } else {
       const w = layer.lineWidth || 1;
       for (const s of strokes(layer))
         if (s.points.length >= 2)
           el("path", { d: pathD(s.points, s.closed), fill: "none", stroke: color, "stroke-opacity": alpha < 1 ? alpha : undefined,
-            "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+            "stroke-width": w, "stroke-linecap": "butt", "stroke-linejoin": "miter", "stroke-miterlimit": 10 }, g);
     }
   }
+  // Face outlines go on after every fill and line, as one network with the hull outline: edges on the hull are left
+  // to it, and a face's outline is cut where a later opaque face covers it (ShipPainter.DrawPart).
+  const faceSets = layers.map((l) => (l.kind === "fill" ? faces(l) : null));
+  const d = [];
+  layers.forEach((layer, i) => {
+    if (layer.kind !== "fill" || !layer.outline) return;
+    const covers = [];
+    for (let j = i + 1; j < layers.length; j++) if (faceSets[j] && layers[j].opacity >= 0.99) covers.push(...faceSets[j]);
+    for (const face of faceSets[i])
+      for (const c of uncovered(faceOutline(face, poly), covers)) if (c.points.length >= 2) d.push(pathD(c.points, c.closed));
+  });
+  if (d.length)
+    el("path", { d: d.join(""), fill: "none", stroke: STYLE.outline, "stroke-opacity": STYLE.faceAlpha,
+      "stroke-width": STYLE.faceWidth, "stroke-linejoin": "miter", "stroke-linecap": "butt", "stroke-miterlimit": 10 }, g);
   if (poly.length >= 3 && outlineWidth > 0)
-    el("path", { d: pathD(poly), fill: "none", stroke: STYLE.outline, "stroke-width": outlineWidth, "stroke-linejoin": "round" }, g);
+    el("path", { d: pathD(poly), fill: "none", stroke: STYLE.outline, "stroke-width": outlineWidth, "stroke-linejoin": "miter", "stroke-miterlimit": 10 }, g);
   return poly;
 }
 
