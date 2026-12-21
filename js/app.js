@@ -2,7 +2,8 @@ import { shipSvg, partSvg } from "./render.js";
 import { calculate, maxima, fmt, STAT_ROWS } from "./stats.js";
 import { TEXT, LANGS, fill } from "./i18n.js";
 import { ICONS } from "./icons.js";
-import { renderCard, downloadCard, shareDevice, shareKakao, copyText, copyImage, SHARE_SITES } from "./share.js";
+import { renderCard, downloadCard, shareDevice, shareKakao, copyText, copyImage, uploadPreview, SHARE_SITES } from "./share.js";
+import { CONFIG } from "./config.js";
 
 const SLOTS = ["body", "head", "wing", "generator"];
 const PAINTED = ["body", "head", "wing"];
@@ -56,7 +57,19 @@ function hash() {
   if (state.name) h += "&n=" + encodeURIComponent(state.name);
   return h;
 }
-const shareUrl = () => location.href.replace(/#.*$/, "") + "#" + hash();
+const siteUrl = () => location.href.replace(/[#?].*$/, "");
+// With a preview server (CONFIG.shareBase), shared links go through it so each build gets its own preview picture.
+const shareQuery = () => hash() + "&l=" + state.lang;
+const shareUrl = () => (CONFIG.shareBase ? CONFIG.shareBase + "s?" + shareQuery() : siteUrl() + "#" + hash());
+const uploaded = new Set();
+/** Sends this build's result image to the preview server (once per build). */
+function sendPreview() {
+  if (!CONFIG.shareBase) return;
+  const q = shareQuery();
+  if (uploaded.has(q)) return;
+  uploaded.add(q);
+  card().then((c) => uploadPreview(c, CONFIG.shareBase + "up?" + q)).then((ok) => { if (!ok) uploaded.delete(q); });
+}
 function writeHash() { history.replaceState(null, "", "#" + hash()); updateShareLinks(); }
 
 // ---------- static text ----------
@@ -387,7 +400,7 @@ async function card(withUrl = true) {
   const partIcons = Object.fromEntries(["body", "head", "wing", "generator"].filter((k) => build[k])
     .map((k) => [k, partSvg(build[k], state.paint[k] || DEFAULT_PAIR, { pad: 2 })]));
   return renderCard({ svg, partIcons, name: shipName(), build, stats: currentStats(), lang: state.lang, t: t(),
-    url: withUrl ? shareUrl() : "" });
+    url: withUrl ? (CONFIG.siteUrl || siteUrl()) : "" });
 }
 // Returns the share card as a PNG data URL (handy for checking the card from a script).
 window.__renderCard = async (withUrl = true) => (await card(withUrl)).toDataURL("image/png");
@@ -420,6 +433,7 @@ function renderShareRow() {
   row.appendChild(brandButton({ id: "discord", bg: "#5865F2", ink: "#ffffff" }, "button")).id = "btn-discord";
   updateShareLinks();
   $("#btn-kakao").addEventListener("click", async () => {
+    sendPreview();
     const T = t();
     const s = currentStats();
     const desc = PAINTED.map((k) => byId[state.build[k]].name[state.lang]).join(" + ");
@@ -435,6 +449,7 @@ function renderShareRow() {
   // The link goes in the post as text (the site has no link-preview picture).
   for (const a of row.querySelectorAll("a.brand")) {
     a.addEventListener("click", () => {
+      if (CONFIG.shareBase) { sendPreview(); return; }
       copyImage(card()).then((ok) => toast(ok ? t().pasteImage : t().pasteSave, 6000));
     });
   }
@@ -464,10 +479,11 @@ function bindShare() {
   });
   $("#btn-save").addEventListener("click", async () => { await downloadCard(await card(), shipName()); toast(t().saved); });
   $("#btn-device").addEventListener("click", async () => {
+    sendPreview();
     const ok = await shareDevice(await card(), { name: shipName(), text: shareText(), url: shareUrl() });
     if (!ok) { await copyText(shareUrl()); toast(t().copied); }
   });
-  $("#btn-copy").addEventListener("click", async () => { await copyText(shareUrl()); toast(t().copied); });
+  $("#btn-copy").addEventListener("click", async () => { sendPreview(); await copyText(shareUrl()); toast(t().copied); });
   if (!navigator.share) $("#btn-device").hidden = true;
 }
 

@@ -65,3 +65,12 @@ python tools/export_parts.py "C:/UnityProject/VOID/Assets/VOID" data/parts.json
 | `data/parts.json` | 게임에서 뽑은 파츠 데이터 |
 | `fonts/` | Pretendard 글꼴 (SIL Open Font License, `fonts/OFL.txt`) |
 | `tools/` | 데이터·미리보기 이미지를 만드는 도구 |
+
+## 링크 미리보기 서버 (`worker/`)
+
+공유 링크를 SNS에 붙였을 때 그 기체의 결과 이미지가 미리보기로 뜨게 하는 Cloudflare Worker입니다(무료 요금제로 동작).
+
+- 공유할 때 사이트가 만든 결과 이미지(1200×675 JPEG)를 서버에 올리고, 서버는 그 링크의 미리보기로 그 이미지를 보여 줍니다. 사람이 링크를 누르면 조립 사이트의 같은 세팅으로 넘어갑니다.
+- 서버는 이 사이트 주소에서 온, 크기가 정확히 맞는 JPEG만 받습니다. 같은 기체 링크의 이미지는 덮어쓰지 않고, 1년 뒤 지워집니다.
+- 배포: Cloudflare 대시보드 > Workers & Pages > 만들기 > 저장소 가져오기에서 이 저장소를 고르고, 루트 디렉터리를 `worker`로 둡니다. 이후 저장소에 올리면 자동으로 다시 배포됩니다.
+- 배포 뒤 `js/config.js`의 `shareBase`에 Worker 주소(끝에 `/`)를 넣으면 공유 링크가 미리보기 서버를 거칩니다. 비워 두면 예전처럼 사이트로 바로 갑니다.

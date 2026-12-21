@@ -277,6 +277,23 @@ export const SHARE_SITES = [
     url: ({ text, url }) => `https://t.me/share/url?url=${enc(url)}&text=${enc(text)}` },
 ];
 
+/** Uploads the card, scaled to 1200 × 675 JPEG, to the preview server. Returns true when it is stored there. */
+export async function uploadPreview(canvas, endpoint) {
+  try {
+    const small = document.createElement("canvas");
+    small.width = W;
+    small.height = H;
+    const ctx = small.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(canvas, 0, 0, W, H);
+    const blob = await new Promise((r) => small.toBlob(r, "image/jpeg", 0.88));
+    const res = await fetch(endpoint, { method: "POST", body: blob, headers: { "content-type": "image/jpeg" } });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Copies the card image to the clipboard (for pasting into a post or chat). Takes the canvas or a promise of it,
  * so the clipboard write starts inside the click (Safari needs that). */
 export async function copyImage(canvasOrPromise) {

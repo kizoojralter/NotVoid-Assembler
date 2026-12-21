@@ -1,0 +1,14 @@
+# Cloudflare Worker for NotVoid Assembly Bay link previews.
+name = "notvoid-share"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+# The assembly site (ends in "/"). Shared links redirect here.
+SITE = "https://kizoojralter.github.io/NotVoid-Assembler/"
+# Pages allowed to upload result images.
+ALLOWED_ORIGINS = "https://kizoojralter.github.io,http://localhost:8000"
+
+# Result images. With no id, wrangler deploy creates the namespace on first deploy.
+[[kv_namespaces]]
+binding = "CARDS"
