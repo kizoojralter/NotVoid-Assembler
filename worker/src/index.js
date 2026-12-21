@@ -4,7 +4,7 @@
 //   GET  /i?b=…&c=…&n=…&l=…   The build's result image, as uploaded by the site (404 until then).
 //   POST /up?b=…&c=…&n=…&l=…  The site uploads the result image it drew (JPEG, 1200 × 675).
 //
-// Images are stored in KV under a hash of the build fields, kept for a year, and never overwritten.
+// Images are stored in KV under a hash of the share id and build fields, kept for a year, and never overwritten.
 import { calculate, fmt } from "../../js/stats.js";
 import { TEXT, fill } from "../../js/i18n.js";
 
@@ -22,6 +22,8 @@ function fields(url) {
     c: (q.get("c") || "").slice(0, 60),
     n: (q.get("n") || "").slice(0, 24),
     l: lang,
+    // A random id the site adds to each share, so an image belongs to one share and no one else's link.
+    k: /^[a-z0-9]{8,16}$/.test(q.get("k") || "") ? q.get("k") : "",
   };
 }
 
@@ -33,7 +35,7 @@ function siteLink(env, f) {
 }
 
 async function keyOf(f) {
-  const bytes = new TextEncoder().encode([f.b, f.c, f.n, f.l].join("\n"));
+  const bytes = new TextEncoder().encode([f.k, f.b, f.c, f.n, f.l].join("\n"));
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return "card:v1:" + [...digest].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
@@ -97,6 +99,7 @@ async function sharePage(env, url, f) {
 }
 
 async function image(env, f) {
+  if (!f.k) return new Response("Not found", { status: 404 });
   const body = await env.CARDS.get(await keyOf(f), "arrayBuffer");
   if (!body) return new Response("Not found", { status: 404, headers: { "cache-control": "public, max-age=30" } });
   return new Response(body, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" } });
@@ -129,7 +132,7 @@ function cors(env, req) {
 async function upload(env, req, f) {
   const headers = cors(env, req);
   if (!headers) return new Response("Forbidden", { status: 403 });
-  if (!/^[a-z0-9-]+(,[a-z0-9-]+){3}$/.test(f.b)) return new Response("Bad build", { status: 400, headers });
+  if (!f.k || !/^[a-z0-9-]+(,[a-z0-9-]+){3}$/.test(f.b)) return new Response("Bad build", { status: 400, headers });
   const length = Number(req.headers.get("content-length") || 0);
   if (length > MAX_BYTES) return new Response("Too large", { status: 413, headers });
   const bytes = new Uint8Array(await req.arrayBuffer());

@@ -59,7 +59,13 @@ function hash() {
 }
 const siteUrl = () => location.href.replace(/[#?].*$/, "");
 // With a preview server (CONFIG.shareBase), shared links go through it so each build gets its own preview picture.
-const shareQuery = () => hash() + "&l=" + state.lang;
+// Each build gets a random share id, so its preview image can't be claimed by anyone else's upload.
+const shareIds = new Map();
+function shareId(h) {
+  if (!shareIds.has(h)) shareIds.set(h, [...crypto.getRandomValues(new Uint8Array(10))].map((x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""));
+  return shareIds.get(h);
+}
+const shareQuery = () => { const h = hash() + "&l=" + state.lang; return h + "&k=" + shareId(h); };
 const shareUrl = () => (CONFIG.shareBase ? CONFIG.shareBase + "s?" + shareQuery() : siteUrl() + "#" + hash());
 const uploaded = new Set();
 /** Sends this build's result image to the preview server (once per build). */
