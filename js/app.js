@@ -2,7 +2,7 @@ import { shipSvg, partSvg } from "./render.js";
 import { calculate, maxima, fmt, STAT_ROWS } from "./stats.js";
 import { TEXT, LANGS, fill } from "./i18n.js";
 import { ICONS } from "./icons.js";
-import { renderCard, downloadCard, shareDevice, shareKakao, copyText, copyImage, uploadPreview, SHARE_SITES } from "./share.js";
+import { renderCard, downloadCard, shareDevice, shareKakao, copyText, copyImage, toBlob, SHARE_SITES } from "./share.js";
 import { CONFIG } from "./config.js";
 
 const SLOTS = ["body", "head", "wing", "generator"];
@@ -58,23 +58,13 @@ function hash() {
   return h;
 }
 const siteUrl = () => location.href.replace(/[#?].*$/, "");
-// With a preview server (CONFIG.shareBase), shared links go through it so each build gets its own preview picture.
-// Each build gets a random share id, so its preview image can't be claimed by anyone else's upload.
-const shareIds = new Map();
-function shareId(h) {
-  if (!shareIds.has(h)) shareIds.set(h, [...crypto.getRandomValues(new Uint8Array(10))].map((x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""));
-  return shareIds.get(h);
-}
-const shareQuery = () => { const h = hash() + "&l=" + state.lang; return h + "&k=" + shareId(h); };
-const shareUrl = () => (CONFIG.shareBase ? CONFIG.shareBase + "s?" + shareQuery() : siteUrl() + "#" + hash());
-const uploaded = new Set();
-/** Sends this build's result image to the preview server (once per build). */
-function sendPreview() {
-  if (!CONFIG.shareBase) return;
-  const q = shareQuery();
-  if (uploaded.has(q)) return;
-  uploaded.add(q);
-  card().then((c) => uploadPreview(c, CONFIG.shareBase + "up?" + q)).then((ok) => { if (!ok) uploaded.delete(q); });
+const shareUrl = () => siteUrl() + "#" + hash();
+// The result image as a PNG, made once per build and kept ready, so a share click can copy it at once.
+let cardBlob = { key: "", promise: null };
+function cardPng() {
+  const key = hash() + "|" + state.lang;
+  if (cardBlob.key !== key) cardBlob = { key, promise: card().then(toBlob) };
+  return cardBlob.promise;
 }
 function writeHash() { history.replaceState(null, "", "#" + hash()); updateShareLinks(); }
 
@@ -439,7 +429,6 @@ function renderShareRow() {
   row.appendChild(brandButton({ id: "discord", bg: "#5865F2", ink: "#ffffff" }, "button")).id = "btn-discord";
   updateShareLinks();
   $("#btn-kakao").addEventListener("click", async () => {
-    sendPreview();
     const T = t();
     const s = currentStats();
     const desc = PAINTED.map((k) => byId[state.build[k]].name[state.lang]).join(" + ");
@@ -451,16 +440,22 @@ function renderShareRow() {
     await copyText(shareText() + "\n" + shareUrl());
     toast(T.kakaoFallback);
   });
-  // The result image is what gets shared: copy it as the post opens, so pasting puts the ship in the post.
-  // The link goes in the post as text (the site has no link-preview picture).
+  // Sites can't take an image through a link, so the result image goes on the clipboard first, then the
+  // site opens. The copy has to finish while this page still has focus: a new tab in front blocks it.
+  row.addEventListener("pointerenter", () => cardPng(), { once: false });
   for (const a of row.querySelectorAll("a.brand")) {
-    a.addEventListener("click", () => {
-      if (CONFIG.shareBase) { sendPreview(); return; }
-      copyImage(card()).then((ok) => toast(ok ? t().pasteImage : t().pasteSave, 6000));
+    a.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const href = a.href;
+      const ok = await copyImage(cardPng());
+      const w = window.open(href, "_blank");
+      if (w) w.opener = null;
+      else location.href = href;
+      toast(ok ? t().pasteImage : t().pasteSave, 7000);
     });
   }
   $("#btn-discord").addEventListener("click", async () => {
-    const ok = await copyImage(card());
+    const ok = await copyImage(cardPng());
     if (ok) toast(t().discordCopied);
     else { await downloadCard(await card(), shipName()); toast(t().discordSaved); }
   });
@@ -485,12 +480,12 @@ function bindShare() {
   });
   $("#btn-save").addEventListener("click", async () => { await downloadCard(await card(), shipName()); toast(t().saved); });
   $("#btn-device").addEventListener("click", async () => {
-    sendPreview();
     const ok = await shareDevice(await card(), { name: shipName(), text: shareText(), url: shareUrl() });
     if (!ok) { await copyText(shareUrl()); toast(t().copied); }
   });
-  $("#btn-copy").addEventListener("click", async () => { sendPreview(); await copyText(shareUrl()); toast(t().copied); });
-  if (!navigator.share) $("#btn-device").hidden = true;
+  $("#btn-copy").addEventListener("click", async () => { await copyText(shareUrl()); toast(t().copied); });
+  // The device share sheet only reaches SNS apps on phones; on a computer it opens the system's share window.
+  if (!navigator.share || !matchMedia("(pointer: coarse)").matches) $("#btn-device").hidden = true;
 }
 
 // ---------- boot ----------
