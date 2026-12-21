@@ -5,10 +5,10 @@ import { fill } from "./i18n.js";
 
 const W = 1200, H = 675;
 
-function svgToImage(svg) {
+function svgToImage(svg, boxW, boxH) {
   const clone = svg.cloneNode(true);
   const vb = clone.getAttribute("viewBox").split(" ").map(Number);
-  const scale = Math.min(620 / vb[2], 560 / vb[3]);
+  const scale = Math.min(boxW / vb[2], boxH / vb[3]);
   clone.setAttribute("width", Math.round(vb[2] * scale * 2));
   clone.setAttribute("height", Math.round(vb[3] * scale * 2));
   const xml = new XMLSerializer().serializeToString(clone);
@@ -44,85 +44,184 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
+// Card palette: the site's bay colours.
+const C = {
+  ink: "#eef4f6", text: "#d8e2e6", muted: "#7d939b", faint: "#4f666f",
+  rule: "rgba(138,183,199,0.22)", rowFill: "rgba(20,44,53,0.72)", rowEdge: "rgba(138,183,199,0.16)",
+  bar: "rgba(138,183,199,0.14)", accent: "#7ac4c8",
+};
+
+function fitFont(ctx, text, weight, max, min, width, font) {
+  let size = max;
+  ctx.font = `${weight} ${size}px ${font}`;
+  while (size > min && ctx.measureText(text).width > width) { size -= 2; ctx.font = `${weight} ${size}px ${font}`; }
+  return size;
+}
+
+function ellipsize(ctx, text, width) {
+  if (ctx.measureText(text).width <= width) return text;
+  let s = text;
+  while (s.length > 1 && ctx.measureText(s + "…").width > width) s = s.slice(0, -1);
+  return s + "…";
+}
+
+/** Section header bar with a small label, as in an assembly screen. */
+function sectionBar(ctx, x, y, w, label, font) {
+  ctx.fillStyle = "rgba(138,183,199,0.13)";
+  ctx.fillRect(x, y, w, 18);
+  ctx.fillStyle = C.accent;
+  ctx.fillRect(x, y, 3, 18);
+  ctx.fillStyle = C.muted;
+  ctx.font = `600 11.5px ${font}`;
+  ctx.fillText(label, x + 11, y + 13.5);
+}
+
 /** Draws the share card for the current build and returns a canvas. */
-export async function renderCard({ svg, name, build, stats, lang, t, colors, url }) {
+export async function renderCard({ svg, partIcons, name, build, stats, lang, t, url }) {
   await document.fonts.ready;
   const c = document.createElement("canvas");
   c.width = W * 2;
   c.height = H * 2;
   const ctx = c.getContext("2d");
   ctx.scale(2, 2);
-  // Background: deep space with the bay's metre grid.
-  const bg = ctx.createRadialGradient(360, 330, 40, 360, 330, 620);
-  bg.addColorStop(0, "#173039");
-  bg.addColorStop(1, "#0a161b");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(138,183,199,0.07)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= 720; x += 24) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
-  for (let y = 0; y <= H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(720, y + 0.5); ctx.stroke(); }
-  // Ship
-  const { img, w, h } = await svgToImage(svg);
-  ctx.drawImage(img, 360 - w / 2, 337 - h / 2, w, h);
-  // Panel
-  ctx.fillStyle = "#0f2128";
-  ctx.fillRect(720, 0, W - 720, H);
-  ctx.fillStyle = colors.primary;
-  ctx.fillRect(720, 0, 6, H);
-  ctx.fillStyle = colors.secondary;
-  ctx.fillRect(726, 0, 3, H);
   const font = getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "system-ui, sans-serif";
-  const x0 = 770;
   ctx.textBaseline = "alphabetic";
-  // The game's title logo, then the rest of the site name.
+
+  // Background: one dark bay, lit behind the ship, with the metre grid and edge ticks.
+  ctx.fillStyle = "#0a161b";
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(790, 300, 30, 790, 300, 560);
+  glow.addColorStop(0, "#1d3a45");
+  glow.addColorStop(1, "rgba(10,22,27,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(138,183,199,0.05)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 24) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
+  ctx.strokeStyle = "rgba(138,183,199,0.25)";
+  for (let y = 60; y < H - 40; y += 12) { ctx.beginPath(); ctx.moveTo(12, y + 0.5); ctx.lineTo(y % 60 ? 16 : 22, y + 0.5); ctx.stroke(); }
+  for (let y = 60; y < H - 40; y += 12) { ctx.beginPath(); ctx.moveTo(W - 12, y + 0.5); ctx.lineTo(W - (y % 60 ? 16 : 22), y + 0.5); ctx.stroke(); }
+
+  // Ship, large, right of centre.
+  const { img, w, h } = await svgToImage(svg, 620, 470);
+  ctx.drawImage(img, 790 - w / 2, 262 - h / 2, w, h);
+
+  // Header: the game's title logo, the site name, then the ship's name in large type.
+  const X = 40, LW = 380;
   const logo = await loadImage("logo.svg").catch(() => null);
-  ctx.font = `600 20px ${font}`;
+  let y = 36;
   if (logo) {
-    const lh = 30, lw = (logo.naturalWidth / logo.naturalHeight) * lh;
-    ctx.drawImage(logo, x0, 40, lw, lh);
-    ctx.fillStyle = "#8ea3ab";
-    ctx.fillText(t.titleRest, x0 + lw + 10, 66);
+    const lh = 44, lw = (logo.naturalWidth / logo.naturalHeight) * lh;
+    ctx.drawImage(logo, X - 4, y, lw, lh);
+    ctx.fillStyle = C.muted;
+    ctx.font = `600 20px ${font}`;
+    ctx.fillText(t.titleRest, X - 4 + lw + 10, y + 38);
   } else {
-    ctx.fillStyle = "#8ea3ab";
-    ctx.fillText("NotVoid " + t.titleRest, x0, 64);
+    ctx.fillStyle = C.ink;
+    ctx.font = `800 34px ${font}`;
+    ctx.fillText("NotVoid " + t.titleRest, X, y + 36);
   }
-  ctx.fillStyle = "#eef4f6";
-  ctx.font = `800 44px ${font}`;
-  let y = 124;
-  for (const line of wrapText(ctx, name, W - x0 - 50).slice(0, 2)) { ctx.fillText(line, x0, y); y += 52; }
-  // Parts
-  y += 6;
-  ctx.font = `500 19px ${font}`;
-  const labelW = Math.max(118, ...Object.values(t.slots).map((l) => ctx.measureText(l).width + 24));
-  for (const cat of ["body", "head", "wing", "generator"]) {
-    const p = build[cat];
-    if (!p) continue;
-    ctx.fillStyle = "#6f8790";
-    ctx.fillText(t.slots[cat], x0, y);
-    ctx.fillStyle = "#d8e2e6";
-    ctx.fillText(p.name[lang], x0 + labelW, y);
-    y += 31;
+  y += 64;
+  ctx.fillStyle = C.accent;
+  ctx.fillRect(X, y, 28, 2);
+  ctx.fillStyle = C.rule;
+  ctx.fillRect(X + 32, y, LW - 32, 1);
+  y += 14;
+  ctx.fillStyle = C.ink;
+  const size = fitFont(ctx, name, 800, 50, 34, LW, font);
+  const lines = wrapText(ctx, name, LW).slice(0, 2);
+  y += size;
+  for (const line of lines) { ctx.fillText(line, X, y); y += size * 1.16; }
+  y += 10;
+
+  // Assembly list: frame (body, head, wing) and inner (generator), each row with its part drawn small.
+  const rowH = 50, gap = 4;
+  const groups = [[t.cardFrame, ["head", "body", "wing"]], [t.cardInner, ["generator"]]];
+  for (const [label, cats] of groups) {
+    sectionBar(ctx, X, y, LW, label, font);
+    y += 18 + gap + 2;
+    for (const cat of cats) {
+      const p = build[cat];
+      ctx.fillStyle = C.rowFill;
+      ctx.fillRect(X, y, LW, rowH);
+      ctx.strokeStyle = C.rowEdge;
+      ctx.strokeRect(X + 0.5, y + 0.5, LW - 1, rowH - 1);
+      const icon = partIcons?.[cat];
+      if (icon) {
+        const im = await svgToImage(icon, 56, 40);
+        ctx.drawImage(im.img, X + 34 - im.w / 2, y + rowH / 2 - im.h / 2, im.w, im.h);
+      }
+      ctx.fillStyle = C.rule;
+      ctx.fillRect(X + 70, y + 9, 1, rowH - 18);
+      ctx.fillStyle = C.muted;
+      ctx.font = `500 11.5px ${font}`;
+      ctx.fillText(t.slots[cat], X + 84, y + 19);
+      ctx.fillStyle = C.ink;
+      ctx.font = `600 19px ${font}`;
+      ctx.fillText(ellipsize(ctx, p ? p.name[lang] : "-", LW - 100), X + 84, y + 41);
+      y += rowH + gap;
+    }
+    y += 10;
   }
-  // Key stats
-  const keys = ["hp", "speed", "turn", "energy"];
-  const top = H - 190;
-  ctx.strokeStyle = "rgba(138,183,199,0.18)";
-  ctx.beginPath(); ctx.moveTo(x0, top - 30); ctx.lineTo(W - 50, top - 30); ctx.stroke();
-  keys.forEach((k, i) => {
-    const cx = x0 + (i % 2) * 190, cy = top + Math.floor(i / 2) * 78;
-    ctx.fillStyle = "#6f8790";
-    ctx.font = `500 16px ${font}`;
-    ctx.fillText(t.stats[k], cx, cy);
-    ctx.fillStyle = "#eef4f6";
-    ctx.font = `700 30px ${font}`;
+
+  // Spec panel, bottom right, over the ship.
+  const PW = 380, PX = W - 40 - PW;
+  const rows = ["hp", "physical", "elemental", "speed"];
+  const bars = [["mass", "capacity"], ["equipment", "equipmentCap"]];
+  const PH = 34 + rows.length * 25 + bars.length * 25 + 12;
+  const PY = H - 40 - PH;
+  ctx.fillStyle = "rgba(10,22,27,0.84)";
+  ctx.fillRect(PX, PY, PW, PH);
+  ctx.strokeStyle = C.rowEdge;
+  ctx.strokeRect(PX + 0.5, PY + 0.5, PW - 1, PH - 1);
+  ctx.fillStyle = C.accent;
+  ctx.fillRect(PX + 14, PY + 14, 6, 6);
+  ctx.fillStyle = C.muted;
+  ctx.font = `600 11.5px ${font}`;
+  ctx.fillText(t.cardSpecs, PX + 26, PY + 21);
+  let ry = PY + 34;
+  const row = (label) => {
+    ctx.fillStyle = C.rowFill;
+    ctx.fillRect(PX + 10, ry, PW - 20, 22);
+    ctx.fillStyle = C.text;
+    ctx.font = `500 14px ${font}`;
+    ctx.fillText(label, PX + 20, ry + 16);
+  };
+  for (const k of rows) {
+    row(t.stats[k]);
+    ctx.fillStyle = C.faint;
+    ctx.font = `600 13px ${font}`;
+    ctx.fillText("»", PX + PW - 150, ry + 16);
     const v = fmt(stats[k], lang);
-    ctx.fillText(t.units[k] ? fill(t.units[k], v) : v, cx, cy + 36);
-  });
+    ctx.fillStyle = C.ink;
+    ctx.font = `700 17px ${font}`;
+    ctx.textAlign = "right";
+    ctx.fillText(t.units[k] ? fill(t.units[k], v) : v, PX + PW - 22, ry + 17);
+    ctx.textAlign = "left";
+    ry += 25;
+  }
+  for (const [k, cap] of bars) {
+    row(t.stats[k]);
+    const bx = PX + PW - 150, bw = 128, by = ry + 11;
+    const max = Math.max(stats[cap] || 0, stats[k] || 0) * 1.25 || 1;
+    ctx.fillStyle = C.bar;
+    ctx.fillRect(bx, by - 1, bw, 3);
+    ctx.fillStyle = C.ink;
+    ctx.fillRect(bx, by - 1, bw * Math.min(1, (stats[k] || 0) / max), 3);
+    const lx = bx + bw * Math.min(1, (stats[cap] || 0) / max);
+    ctx.fillStyle = C.accent;
+    ctx.beginPath(); ctx.moveTo(lx - 4, by - 7); ctx.lineTo(lx + 4, by - 7); ctx.lineTo(lx, by - 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = C.faint;
+    ctx.fillRect(bx, by - 4, 1, 9);
+    ctx.fillRect(bx + bw - 1, by - 4, 1, 9);
+    ry += 25;
+  }
+
   if (url) {
-    ctx.fillStyle = "#56707a";
-    ctx.font = `400 14px ${font}`;
-    ctx.fillText(url.replace(/^https?:\/\//, "").replace(/#.*$/, ""), x0, H - 26);
+    ctx.fillStyle = C.faint;
+    ctx.font = `400 13px ${font}`;
+    ctx.fillText(url.replace(/^https?:\/\//, "").replace(/#.*$/, ""), X, H - 30);
   }
   return c;
 }

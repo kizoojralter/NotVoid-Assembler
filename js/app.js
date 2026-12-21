@@ -383,8 +383,11 @@ const shipName = () => state.name.trim() || t().defaultName;
 const shareText = () => fill(t().shareText, shipName());
 async function card(withUrl = true) {
   const svg = shipSvg(resolve(state.build), state.paint, { pad: 4 });
-  return renderCard({ svg, name: shipName(), build: resolve(state.build), stats: currentStats(), lang: state.lang, t: t(),
-    colors: state.paint.body, url: withUrl ? shareUrl() : "" });
+  const build = resolve(state.build);
+  const partIcons = Object.fromEntries(["body", "head", "wing", "generator"].filter((k) => build[k])
+    .map((k) => [k, partSvg(build[k], state.paint[k] || DEFAULT_PAIR, { pad: 2 })]));
+  return renderCard({ svg, partIcons, name: shipName(), build, stats: currentStats(), lang: state.lang, t: t(),
+    url: withUrl ? shareUrl() : "" });
 }
 // Used by tools/make_og.py to draw og.png.
 window.__renderCard = async (withUrl = true) => (await card(withUrl)).toDataURL("image/png");
@@ -421,8 +424,11 @@ function renderShareRow() {
     const s = currentStats();
     const desc = PAINTED.map((k) => byId[state.build[k]].name[state.lang]).join(" + ");
     if (await shareKakao({ title: shipName(), description: `${desc} · ${T.stats.hp} ${fmt(s.hp, state.lang)}`, url: shareUrl(), buttonTitle: "NotVoid " + T.titleRest })) return;
-    if (await shareDevice(await card(), { name: shipName(), text: shareText(), url: shareUrl() })) return;
-    await copyText(shareUrl());
+    // Without a Kakao key: phones get the share sheet (it lists KakaoTalk); computers get the link copied,
+    // since the computer's own share window doesn't reach KakaoTalk for PC.
+    const phone = matchMedia("(pointer: coarse)").matches;
+    if (phone && await shareDevice(await card(), { name: shipName(), text: shareText(), url: shareUrl() })) return;
+    await copyText(shareText() + "\n" + shareUrl());
     toast(T.kakaoFallback);
   });
   $("#btn-discord").addEventListener("click", async () => {
