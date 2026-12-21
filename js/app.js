@@ -229,12 +229,6 @@ function renderStats() {
     for (const row of group.rows) sec.appendChild(statRow(row, shown, base));
     wrap.appendChild(sec);
   }
-  const warn = $("#over-warning");
-  const msgs = [];
-  if (shown.overweight) msgs.push(t().over.mass);
-  if (shown.overEquipment) msgs.push(t().over.equipment);
-  warn.textContent = msgs.join(" ");
-  warn.hidden = !msgs.length;
 }
 
 function infoTip(key) {
@@ -310,10 +304,9 @@ function statRow(row, shown, base) {
     limEl.style.left = pct(lim) + "%";
     bar.appendChild(limEl);
     const cap = document.createElement("span");
-    cap.className = "stat-limit" + (v > lim + 1e-9 ? " over" : "");
+    cap.className = "stat-limit";
     cap.textContent = fill(T.limit, fmt(lim, state.lang));
     el.appendChild(cap);
-    if (v > lim + 1e-9) fillEl.classList.add("over");
   }
   el.appendChild(bar);
   return el;

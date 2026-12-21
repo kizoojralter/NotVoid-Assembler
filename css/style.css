@@ -194,16 +194,13 @@ button { cursor: pointer; }
 .stat-delta.better { color: var(--better); }
 .stat-delta.worse { color: var(--worse); }
 .stat-limit { grid-area: limit; font-size: .78rem; color: var(--faint); }
-.stat-limit.over { color: var(--warn); }
 .bar { grid-area: bar; position: relative; height: 5px; background: #1a3038; margin-top: 4px; }
 .bar-fill { position: absolute; inset: 0 auto 0 0; background: #6f97a6; }
-.bar-fill.over { background: var(--warn); }
 .bar-delta { position: absolute; top: 0; bottom: 0; }
 .bar-delta.better { background: var(--better); }
 .bar-delta.worse { background: var(--worse); }
 .bar-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; }
 .bar-limit { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dotted var(--warn); }
-.over-warning { margin-top: 10px; color: var(--warn); font-size: .87rem; }
 
 /* ---------- toast ---------- */
 .toast {
