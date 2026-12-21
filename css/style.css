@@ -17,7 +17,7 @@
 * { box-sizing: border-box; }
 html { background: var(--space); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 h1, h2, h3, p { margin: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .muted { color: var(--muted); font-weight: 400; }
@@ -44,6 +44,12 @@ button { cursor: pointer; }
   padding: 8px 14px; color: var(--ink); transition: border-color .12s, background .12s;
 }
 .ghost:hover, .share-actions button:hover { border-color: var(--silver); background: rgba(138, 183, 199, .06); }
+:lang(ja) { --font: "Pretendard Variable", Pretendard, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", system-ui, sans-serif; }
+:lang(zh-Hans) { --font: "Pretendard Variable", Pretendard, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif; }
+.lang-select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 15px center, right 10px center; background-size: 5px 5px; background-repeat: no-repeat; }
+.lang-select option { background: #10232a; color: var(--ink); }
 .ghost.small { padding: 4px 10px; font-size: .87rem; color: var(--muted); }
 
 /* ---------- layout ---------- */

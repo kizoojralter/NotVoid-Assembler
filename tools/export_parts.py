@@ -2,7 +2,7 @@
 
 Usage: python3 export_parts.py <Assets/VOID folder> <output parts.json>
 Reads the part assets (stats, outline, decoration layers, special ability) and the Data
-localization table (names, lore, special ability lines) in Korean and English.
+localization table (names, lore, special ability lines) in Korean, English, Japanese and Simplified Chinese.
 """
 import glob, json, os, sys
 import yaml
@@ -97,8 +97,14 @@ def layer(l):
 
 def main(root, target):
     tables = os.path.join(root, "Localization", "Tables", "Data")
-    text = {lang: load_table(os.path.join(tables, "Data Shared Data.asset"), os.path.join(tables, f"Data_{lang}.asset"))
-            for lang in ("ko", "en")}
+    files = {"ko": "ko", "en": "en", "ja": "ja", "zh": "zh-Hans"}
+    text = {lang: load_table(os.path.join(tables, "Data Shared Data.asset"), os.path.join(tables, f"Data_{f}.asset"))
+            for lang, f in files.items() if os.path.exists(os.path.join(tables, f"Data_{f}.asset"))}
+    # Japanese and Chinese tables may be partial: fall back to English for missing keys.
+    for lang in ("ja", "zh"):
+        if lang in text:
+            extra = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "extra_text.json"), encoding="utf-8")).get(lang, {})
+            text[lang] = {**text["en"], **extra, **{k: v for k, v in text[lang].items() if v}}
     parts = []
     for path in sorted(glob.glob(os.path.join(root, "Data", "Parts", "*", "*.asset"))):
         m = unity_yaml(path)

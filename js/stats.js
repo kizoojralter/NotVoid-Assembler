@@ -73,5 +73,5 @@ export function maxima(parts, flight) {
 export function fmt(v, lang) {
   if (v === null || v === undefined || Number.isNaN(v)) return "-";
   const r = Math.round(v * 100) / 100;
-  return r.toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { maximumFractionDigits: 2 });
+  return r.toLocaleString({ ko: "ko-KR", ja: "ja-JP", zh: "zh-CN" }[lang] || "en-US", { maximumFractionDigits: 2 });
 }

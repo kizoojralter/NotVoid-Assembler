@@ -72,7 +72,7 @@ export async function renderCard({ svg, name, build, stats, lang, t, colors, url
   ctx.fillRect(720, 0, 6, H);
   ctx.fillStyle = colors.secondary;
   ctx.fillRect(726, 0, 3, H);
-  const font = '"Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, sans-serif';
+  const font = getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "system-ui, sans-serif";
   const x0 = 770;
   ctx.textBaseline = "alphabetic";
   // The game's title logo, then the rest of the site name.
@@ -94,13 +94,14 @@ export async function renderCard({ svg, name, build, stats, lang, t, colors, url
   // Parts
   y += 6;
   ctx.font = `500 19px ${font}`;
+  const labelW = Math.max(118, ...Object.values(t.slots).map((l) => ctx.measureText(l).width + 24));
   for (const cat of ["body", "head", "wing", "generator"]) {
     const p = build[cat];
     if (!p) continue;
     ctx.fillStyle = "#6f8790";
     ctx.fillText(t.slots[cat], x0, y);
     ctx.fillStyle = "#d8e2e6";
-    ctx.fillText(p.name[lang], x0 + 118, y);
+    ctx.fillText(p.name[lang], x0 + labelW, y);
     y += 31;
   }
   // Key stats

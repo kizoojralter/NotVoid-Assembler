@@ -41,7 +41,7 @@ pip install pyyaml
 python tools/export_parts.py "C:/UnityProject/VOID/Assets/VOID" data/parts.json
 ```
 
-이 도구는 파츠 에셋(`Data/Parts`)의 스탯·외곽선·도색 면·특수 능력, `Data` 번역 표의 이름·설명(한국어·영어), 도색 팔레트, 비행 기본값(`GameSettings`)을 읽습니다. 타이틀 로고가 바뀌었으면 `python tools/make_logo.py "C:/UnityProject/VOID/Assets/VOID/Data/View/TitleLogoLook.asset" logo.svg`로 다시 만듭니다. 미리보기 이미지(`og.png`)도 다시 만들려면:
+이 도구는 파츠 에셋(`Data/Parts`)의 스탯·외곽선·도색 면·특수 능력, `Data` 번역 표의 이름·설명(한국어·영어·일본어·중국어 간체), 도색 팔레트, 비행 기본값(`GameSettings`)을 읽습니다. 일본어·중국어 표에 아직 없는 문장(특수 능력, 도색 이름)은 `tools/extra_text.json`에서 채우고, 게임 표에 들어오면 게임 쪽 문장을 씁니다. 그래도 없으면 영어로 보입니다. 타이틀 로고가 바뀌었으면 `python tools/make_logo.py "C:/UnityProject/VOID/Assets/VOID/Data/View/TitleLogoLook.asset" logo.svg`로 다시 만듭니다. 미리보기 이미지(`og.png`)도 다시 만들려면:
 
 ```
 pip install playwright pillow
@@ -63,7 +63,8 @@ python tools/make_og.py
 | `js/render.js` | 파츠를 SVG로 그림 (게임의 `ShipGeometry`·`ShipPainter`를 옮김) |
 | `js/stats.js` | 스탯 계산 (게임의 `ShipStats.Calculate`를 옮김) |
 | `js/share.js` | 공유 이미지와 공유 버튼 |
-| `js/i18n.js` | 한국어·영어 문구 |
+| `js/i18n.js` | 한국어·영어·일본어·중국어 간체 문구 |
+| `tools/extra_text.json` | 게임 표에 아직 없는 일본어·중국어 특수 능력·도색 이름 |
 | `js/config.js` | 사이트 주소, 카카오 키 |
 | `js/icons.js` | 공유 버튼 아이콘 ([Simple Icons](https://simpleicons.org), CC0; 각 상표는 해당 회사의 것) |
 | `logo.svg` | 게임 타이틀 로고 (`TitleLogoLook`에서 만듦) |

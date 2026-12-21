@@ -1,6 +1,6 @@
 import { shipSvg, partSvg } from "./render.js";
 import { calculate, maxima, fmt, STAT_ROWS } from "./stats.js";
-import { TEXT, fill } from "./i18n.js";
+import { TEXT, LANGS, fill } from "./i18n.js";
 import { ICONS } from "./icons.js";
 import { renderCard, downloadCard, shareDevice, shareKakao, copyText, copyImage, SHARE_SITES } from "./share.js";
 
@@ -16,8 +16,16 @@ const MAX = maxima(parts, data.flight);
 const DEFAULT_PAIR = { primary: data.defaults.primary, secondary: data.defaults.secondary };
 
 function stored(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function pickLang() {
+  const q = new URLSearchParams(location.search).get("lang");
+  for (const c of [q, stored("nv.lang"), ...(navigator.languages || [navigator.language || "ko"])]) {
+    const two = (c || "").toLowerCase().slice(0, 2);
+    if (TEXT[two]) return two;
+  }
+  return "en";
+}
 const state = {
-  lang: (stored("nv.lang") || (navigator.language || "ko").slice(0, 2)) === "ko" ? "ko" : "en",
+  lang: pickLang(),
   build: { body: "bodies-03", head: "heads-03", wing: "wings-03", generator: "generators-01" },
   paint: Object.fromEntries(PAINTED.map((k) => [k, { ...DEFAULT_PAIR }])),
   paintTarget: "all", // all | body | head | wing
@@ -54,14 +62,14 @@ function writeHash() { history.replaceState(null, "", "#" + hash()); updateShare
 // ---------- static text ----------
 function applyText() {
   const T = t();
-  document.documentElement.lang = state.lang;
+  document.documentElement.lang = LANGS.find((l) => l.code === state.lang).html || state.lang;
   document.title = "NotVoid " + T.titleRest;
   for (const n of document.querySelectorAll("[data-t]")) {
     const v = n.dataset.t.split(".").reduce((o, k) => o?.[k], T);
     if (typeof v === "string") n.textContent = v;
   }
   $("#ship-name").placeholder = T.namePlaceholder;
-  $("#lang").textContent = T.lang;
+  $("#lang").value = state.lang;
 }
 
 // ---------- slot tabs & part grid ----------
@@ -470,8 +478,9 @@ $("#reset-colors").addEventListener("click", () => {
   for (const k of PAINTED) state.paint[k] = { ...DEFAULT_PAIR };
   writeHash(); renderPaint(); renderShip(); renderGrid();
 });
-$("#lang").addEventListener("click", () => {
-  state.lang = state.lang === "ko" ? "en" : "ko";
+$("#lang").replaceChildren(...LANGS.map((l) => Object.assign(document.createElement("option"), { value: l.code, textContent: l.label, lang: l.html || l.code })));
+$("#lang").addEventListener("change", (e) => {
+  state.lang = e.target.value;
   try { localStorage.setItem("nv.lang", state.lang); } catch {}
   renderAll();
 });
